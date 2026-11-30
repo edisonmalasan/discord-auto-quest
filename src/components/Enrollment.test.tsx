@@ -97,3 +97,15 @@ it('keeps uncertain acceptance errors available after success feedback would exp
   expect(screen.getByRole('button',{name:'Open in Discord'})).toBeInTheDocument();expect(run).toHaveBeenCalledTimes(2);
  } finally {vi.useRealTimers();}
 });
+
+it('allows closing during the initial offer fetch and ignores a late stale response',async()=>{
+ let resolveOffer:(value:unknown)=>void=()=>{};
+ const run=vi.fn(()=>new Promise(resolve=>{resolveOffer=resolve;}));
+ show(run);const trigger=screen.getByText('Review offer');trigger.focus();fireEvent.click(trigger);
+ const closeBtn=await screen.findByRole('button',{name:'Close'});
+ expect(closeBtn).toBeEnabled();expect(closeBtn).toHaveFocus();
+ fireEvent.click(closeBtn);
+ expect(screen.queryByRole('dialog')).toBeNull();expect(trigger).toHaveFocus();
+ await act(async()=>{resolveOffer(offer);});
+ expect(screen.queryByRole('dialog')).toBeNull();
+});
