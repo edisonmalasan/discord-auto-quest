@@ -136,7 +136,7 @@ The [roadmap](docs/ROADMAP.md) records verified progress.
 
 The global Work control starts a continuous session, including with an empty queue. Status distinguishes working, waiting, stopping, and paused. Stop remains visible while the session is enabled. Connection recovery never silently resumes an uncertain job. Confirmed completion feedback provides View completed and Dismiss.
 
-Application updates use an inline banner with version and release notes, then a confirmation dialog. Download progress is exposed inside the modal as well as visually in the banner. Installed copies expose optional Windows notifications in About; portable copies expose a release download link. No native permission prompt appears until an explicit opt-in.
+Application updates use a compact inline banner with version and action, then a confirmation dialog with structured release notes. Download progress is exposed inside the modal as well as visually in the banner. Installed copies expose optional Windows notifications in About; portable copies expose a release download link. No native permission prompt appears until an explicit opt-in.
 
 ## Ongoing overview and notifications — 1.3
 

@@ -10,7 +10,7 @@ export function OngoingQuests({cards, work, query, onClear, ...props}: Props) {
   const reasons = new Map((work.skippedQuests ?? []).map(item => [item.questId, item.reason]));
   const labels = {desktop_required: 'Desktop required', unsupported: 'Unsupported task', unavailable: 'Not ready for Work', manual_play: 'Needs manual play'};
   return <>
-    {work.phase === 'waiting' && <p className="work-waiting" role="status"><strong>Waiting for accepted quests</strong><br/>Eligible quests join Work automatically.</p>}
+    {work.phase === 'waiting' && <div className="work-waiting" role="status"><strong>Waiting for accepted quests</strong><span>Eligible quests join Work automatically.</span></div>}
     {work.activeQuestId && running && !groups.active.length && <p className="stale-notice" role="status">The active quest is not in the latest view. Confirm Stop before continuing.</p>}
     {filtered.active.length > 0 && <section className="quest-group" aria-label="Active now"><h2>Active now <span>{work.phase === 'paused' ? 'Paused' : work.phase === 'stopping' ? 'Stopping…' : work.phase === 'starting' ? 'Starting…' : 'Working'}</span></h2><QuestIndex cards={filtered.active} {...props}/></section>}
     {filtered.pending.length > 0 && <section className="quest-group" aria-label="Pending"><h2>Pending <span>{filtered.pending.length}</span></h2><p>{!running ? 'Starts in this order when you enable Work.' : work.phase === 'paused' ? 'On hold until Work resumes.' : 'Runs automatically in this order.'}</p><QuestIndex cards={filtered.pending} {...props} badges={new Map(groups.pending.map((card, index) => [card.quest.id, !running ? 'Pending' : index === 0 ? 'Up next' : 'Queued']))}/></section>}

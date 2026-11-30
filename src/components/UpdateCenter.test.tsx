@@ -164,4 +164,100 @@ describe('update controls', () => {
     expect(screen.getByRole('button', { name: 'Update now' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
+
+  it('omits inline release notes from the banner and renders structured Markdown inside the confirmation modal', async () => {
+    const markdownNotes = [
+      '### What is new',
+      '- **Bold announcement** with `inline_code`',
+      '- Learn more at [Official Website](https://example.com/notes)',
+    ].join('\n');
+    invoke.mockImplementation(async (command) => {
+      if (command === 'check_for_updates' || command === 'update_status') {
+        return { ...available, notes: markdownNotes };
+      }
+      return command === 'app_version' ? '1.1.0' : preferences;
+    });
+
+    render(tree());
+    await screen.findByRole('button', { name: 'Review update' });
+
+    const banner = screen.getByRole('complementary', { name: 'Application update' });
+    expect(banner.querySelector('details.update-notes')).toBeNull();
+    expect(within(banner).queryByText('Release notes')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review update' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update to 1.2.0?' });
+    const modalNotesSection = dialog.querySelector('.update-release-notes');
+    expect(modalNotesSection).not.toBeNull();
+
+    const modalHeading = within(dialog).getByRole('heading', { level: 5, name: 'What is new' });
+    expect(modalHeading).toBeInTheDocument();
+    expect(within(dialog).getByText('Bold announcement').tagName).toBe('STRONG');
+    expect(within(dialog).getByText('inline_code').tagName).toBe('CODE');
+    const modalLink = within(dialog).getByRole('link', { name: 'Official Website' });
+    expect(modalLink).toHaveAttribute('href', 'https://example.com/notes');
+    expect(modalNotesSection?.textContent).not.toContain('###');
+    expect(modalNotesSection?.textContent).not.toContain('**');
+  });
+
+  it('invokes openUrl(href) on clicking an https:// link in modal notes and reports a role="alert" error if openUrl rejects', async () => {
+    const notesWithLink = 'Check [Documentation](https://example.com/docs) for details.';
+    invoke.mockImplementation(async (command) => {
+      if (command === 'check_for_updates' || command === 'update_status') {
+        return { ...available, notes: notesWithLink };
+      }
+      return command === 'app_version' ? '1.1.0' : preferences;
+    });
+
+    render(tree());
+    await userEvent.click(await screen.findByRole('button', { name: 'Review update' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update to 1.2.0?' });
+
+    const link = within(dialog).getByRole('link', { name: 'Documentation' });
+    expect(link).toBeInTheDocument();
+
+    openUrl.mockRejectedValueOnce(new Error('Browser failed to launch'));
+    await userEvent.click(link);
+
+    expect(openUrl).toHaveBeenCalledWith('https://example.com/docs');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Browser failed to launch');
+  });
+
+  it('rejects unsafe link schemes and keeps raw HTML as harmless text in modal release notes', async () => {
+    const unsafeScheme = ['java', 'scr', 'ipt', ':'].join('') + 'alert(1)';
+    const notesWithUnsafe = `Dangerous link [Unsafe](${unsafeScheme}) and <img src=x onerror=alert(1)> text.`;
+    invoke.mockImplementation(async (command) => {
+      if (command === 'check_for_updates' || command === 'update_status') {
+        return { ...available, notes: notesWithUnsafe };
+      }
+      return command === 'app_version' ? '1.1.0' : preferences;
+    });
+
+    render(tree());
+    await userEvent.click(await screen.findByRole('button', { name: 'Review update' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update to 1.2.0?' });
+    const modalNotes = dialog.querySelector('.update-release-notes');
+    expect(modalNotes).not.toBeNull();
+
+    expect(within(dialog).queryByRole('link', { name: 'Unsafe' })).not.toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    expect(modalNotes).toHaveTextContent('<img src=x onerror=alert(1)>');
+  });
+
+  it('hides the modal release-notes section when notes is whitespace-only', async () => {
+    invoke.mockImplementation(async (command) => {
+      if (command === 'check_for_updates' || command === 'update_status') {
+        return { ...available, notes: '   \n  ' };
+      }
+      return command === 'app_version' ? '1.1.0' : preferences;
+    });
+
+    render(tree());
+    await userEvent.click(await screen.findByRole('button', { name: 'Review update' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update to 1.2.0?' });
+
+    expect(dialog.querySelector('.update-release-notes')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Release notes')).not.toBeInTheDocument();
+  });
 });

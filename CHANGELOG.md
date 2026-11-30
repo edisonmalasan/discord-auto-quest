@@ -5,6 +5,7 @@ This project follows Semantic Versioning. Versions below 1.0 are provisional; pr
 ## 1.4.0 — Unreleased
 
 - Group Completed quests into Unclaimed rewards, Claimed rewards, and Other completed sections so unclaimed rewards appear first while retaining all reward types, search-independent sidebar counts, and Discord handoffs.
+- Render update release notes as structured HTML (headings, lists, emphasis, code, and validated HTTPS links) inside the update confirmation dialog while keeping the update banner compact, and polish non-card workspace tokens, dialogs, popovers, focus visibility, and narrow-viewport reflow without altering quest cards.
 
 ## 1.3.1 — 2026-11-05
 
