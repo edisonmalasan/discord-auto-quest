@@ -46,7 +46,7 @@ Windows builds are **unsigned**. Windows may display an unknown-publisher warnin
 
 | Feature | What it does |
 | --- | --- |
-| Quest workspace | Switch between Ongoing, Available, and Completed quests, with search. Available shows only confirmed positive Orbs rewards; accepted and completed quests retain every reward type, and Completed separates Unclaimed rewards before Claimed rewards. |
+| Quest workspace | Switch between Ongoing, Available, and Completed quests (`1`, `2`, `3`), with top-bar search (`/`). Available highlights featured Orbs offers and shows only confirmed positive Orbs rewards; accepted and completed quests retain every reward type, and Completed separates Unclaimed rewards before Claimed rewards. |
 | In-app acceptance | Review and confirm one supported offer at a time. While Work is off, acceptance leaves the quest idle. Desktop/console alternatives use Desktop after acceptance and confirmed selection. An active continuous session queues it only when Desktop is confirmed. |
 | Work and Stop | Start a continuous session, work accepted quests sequentially, and wait for new acceptances until Stop. Active now identifies the current quest; Pending follows the backend order. Achievement-only objectives are automatically skipped and labeled Needs manual play. |
 | Progress updates | Refresh percentages from Discord about every four seconds, including during Work. Completion requires Discord's confirmation. |
@@ -85,7 +85,7 @@ Starting with 1.3.1, opening the app again returns to its existing window and sh
 
 ### Updating
 
-For 1.0.1 or earlier, download and run the newer setup once. Starting with 1.1, installed copies check for stable updates on launch and every twelve hours; **About Discord Auto Quest / Check for updates** checks manually. Review the offered version and release notes, then confirm **Update now**, or **Stop Work and update** if Work is active. Installation waits for confirmed cleanup and closes/restarts the app.
+For 1.0.1 or earlier, download and run the newer setup once. Starting with 1.1, installed copies check for stable updates on launch and every twelve hours; **Updates** in the sidebar or **Settings & About / Check for updates** checks manually. Review the offered version and release notes, then confirm **Update now**, or **Stop Work and update** if Work is active. Installation waits for confirmed cleanup and closes/restarts the app.
 
 Portable copies offer a download link instead. Extract the newer ZIP into a separate folder, close the old copy, then launch the new one. Failed checks do not prevent normal use. Update signatures verify the update package; Windows publisher signing remains separate, and builds remain unsigned by a Windows publisher.
 
@@ -106,8 +106,8 @@ Compare the result with the entry for that exact filename in `SHA256SUMS`. Lette
 3. Browse Available quests and choose **Accept quest**. Review the Orb reward, Desktop requirements, and expiry, then confirm acceptance. For supported Desktop/console offers, the app selects Desktop and verifies it. Unsupported offers use **Open in Discord** instead. When continuous Work is already on, the dialog explains that an accepted supported quest joins its queue; otherwise it remains idle.
    If an accepted multi-platform quest has no platform selected, choose **Use Desktop** in Ongoing. **Desktop** confirms the native selection. If selection is unconfirmed, refresh and recover selection there; do not accept the quest again. Console-selected quests use **Platforms in Discord**.
 4. Choose **Work my quests** to enable continuous Work, including when Ongoing is empty. Supported accepted quests run one at a time; the session waits for new accepted quests until Stop. Percentages refresh from Discord about every four seconds, including during Work. Progress moves when Discord provides an update; completion requires Discord's confirmation.
-5. Use **Stop** to request cleanup. An unconfirmed cleanup pauses dispatch and blocks another run or update. Reconnect and retry Stop. Closing the app requests cleanup; minimizing keeps the session running.
-6. Completion feedback links to Completed. Optionally enable **Windows notifications** in About on an installed copy; portable copies show in-app feedback only. Claim rewards yourself in Discord. Completed and reward-claimed are distinct states.
+5. Use **Stop working** to request cleanup. An unconfirmed cleanup pauses dispatch and blocks another run or update. Reconnect and retry Stop. Closing the app requests cleanup; minimizing keeps the session running.
+6. Completion feedback links to Completed. Optionally enable **Windows notifications** in **Settings & About** on an installed copy; portable copies show in-app feedback only. Claim rewards yourself in Discord. Completed and reward-claimed are distinct states.
 
 The app never accepts quests automatically, claims rewards, or restarts Discord automatically. Restarting Discord interrupts calls and other Discord activity.
 

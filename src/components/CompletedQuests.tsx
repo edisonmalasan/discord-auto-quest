@@ -20,16 +20,34 @@ const sections: ReadonlyArray<{ key: keyof CompletedGroups; title: string; subti
 export function CompletedQuests({ cards, query, onClear, ...props }: Props) {
   const filtered = searchQuests(cards, query);
   const groups = completedGroups(filtered);
-  return <>
-    {sections.map(({ key, title, subtitle }) => {
-      const items = groups[key];
-      if (!items.length) return null;
-      return <section key={key} className="quest-group" aria-label={title}>
-        <h2>{title} <span>{items.length}</span></h2>
-        <p>{subtitle}</p>
-        <QuestIndex cards={items} {...props} />
-      </section>;
-    })}
-    {filtered.length === 0 && query.trim() && <div className="empty-state"><h2>No matching quests</h2><p>Try another quest, game, or publisher name.</p>{onClear && <button className="button secondary" onClick={onClear}>Clear search</button>}</div>}
-  </>;
+  return (
+    <>
+      {sections.map(({ key, title, subtitle }) => {
+        const items = groups[key];
+        if (!items.length) return null;
+        return (
+          <section key={key} className="quest-group" aria-label={title}>
+            <div className="section-head">
+              <h2 className="section-title">
+                {title} <span className="section-count">{items.length}</span>
+              </h2>
+              <p className="section-subtitle">{subtitle}</p>
+            </div>
+            <QuestIndex cards={items} {...props} />
+          </section>
+        );
+      })}
+      {filtered.length === 0 && query.trim() && (
+        <div className="empty-state">
+          <h2>No matching quests</h2>
+          <p>Try another quest, game, or publisher name.</p>
+          {onClear && (
+            <button type="button" className="button secondary" onClick={onClear}>
+              Clear search
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { searchQuests, type QuestView, type QuestViews } from '../lib/quest-view';
 import { AppMark } from './AppMark';
 import { AboutPopover } from './AboutPopover';
@@ -7,69 +7,580 @@ import type { QuestCompletion, WorkState } from '../types/work';
 import { NotificationCenter, useNotifications } from './Notifications';
 import { OngoingQuests } from './OngoingQuests';
 import { CompletedQuests } from './CompletedQuests';
+import { AvailableFeatured } from './AvailableFeatured';
+import { useUpdateContext } from './UpdateCenter';
+import { TooltipProvider, useTooltip } from './SmartTooltip';
 
-const labels: Record<QuestView, string> = { ongoing: 'Ongoing', available: 'Available', completed: 'Completed' };
-const descriptions: Record<QuestView, string> = { ongoing: 'Your accepted quests, ready to work.', available: 'Orbs rewards only. Review an offer to get started.', completed: 'Your completed quests and rewards.' };
-const empty: Record<QuestView, string> = { ongoing: 'Accept a quest from Available or in Discord, then it will appear here.', available: 'There are no available Orbs quests right now. Check back later.', completed: 'Completed quests will appear here when Discord confirms them.' };
-interface Props { views: QuestViews; loading: boolean; stale: boolean; controls: ReactNode; connection: ReactNode; notices?: ReactNode; completion?: QuestCompletion | null; onDismissCompletion?: () => void; workState?: WorkState }
+const VIEW_ORDER: QuestView[] = ['ongoing', 'available', 'completed'];
+const labels: Record<QuestView, string> = {
+  ongoing: 'Ongoing',
+  available: 'Available',
+  completed: 'Completed',
+};
+const descriptions: Record<QuestView, string> = {
+  ongoing: 'Your accepted quests, ready to work.',
+  available: 'Orbs rewards only. Review an offer before accepting.',
+  completed: 'Your completed quests and rewards.',
+};
+const placeholders: Record<QuestView, string> = {
+  ongoing: 'Search ongoing quests…',
+  available: 'Search available Orbs quests…',
+  completed: 'Search completed quests…',
+};
+const empty: Record<QuestView, string> = {
+  ongoing: 'Accept a quest from Available or in Discord, then it will appear here.',
+  available: 'There are no available Orbs quests right now. Check back later.',
+  completed: 'Completed quests will appear here when Discord confirms them.',
+};
 
-export function QuestWorkspace({ views, loading, stale, controls, connection, notices, completion, onDismissCompletion, workState }: Props) {
+interface Props {
+  views: QuestViews;
+  loading: boolean;
+  stale: boolean;
+  controls: ReactNode;
+  connection: ReactNode;
+  notices?: ReactNode;
+  completion?: QuestCompletion | null;
+  onDismissCompletion?: () => void;
+  workState?: WorkState;
+  onRefresh?: () => void;
+}
+
+export function QuestWorkspace(props: Props) {
+  return (
+    <TooltipProvider>
+      <WorkspaceShell {...props} />
+    </TooltipProvider>
+  );
+}
+
+function WorkspaceShell({
+  views,
+  loading,
+  stale,
+  controls,
+  connection,
+  notices,
+  completion,
+  onDismissCompletion,
+  workState,
+  onRefresh,
+}: Props) {
   const notifications = useNotifications();
   const notify = notifications?.notify;
+  const updates = useUpdateContext();
+
   const [view, setView] = useState<QuestView>('ongoing');
-  const [queries, setQueries] = useState<Record<QuestView, string>>({ ongoing: '', available: '', completed: '' });
+  const [instantSwitch, setInstantSwitch] = useState(false);
+  const [availableSlide, setAvailableSlide] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
+  const [queries, setQueries] = useState<Record<QuestView, string>>({
+    ongoing: '',
+    available: '',
+    completed: '',
+  });
   const [openMenuQuestId, setMenu] = useState<string | null>(null);
+
   const scroll = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const positions = useRef<Record<QuestView, number>>({ ongoing: 0, available: 0, completed: 0 });
+
+  const selectView = useCallback((next: QuestView, instant = false) => {
+    setMenu(null);
+    setInstantSwitch(instant);
+    setView(next);
+  }, []);
+
   const cards = searchQuests(views[view], queries[view]);
-  const visibleIds = new Set(cards.map(card => card.quest.id));
+  const visibleIds = new Set(cards.map((card) => card.quest.id));
   if (view === 'ongoing' && workState?.activeQuestId) visibleIds.add(workState.activeQuestId);
+
   useEffect(() => {
-    if (completion && notify) { notify({key: `completed-${completion.questId}`, kind: 'completed', title: 'Quest completed', message: `${completion.name} completed. Claim your reward in Discord.`}); onDismissCompletion?.(); }
+    if (completion && notify) {
+      notify({
+        key: `completed-${completion.questId}`,
+        kind: 'completed',
+        title: 'Quest completed',
+        message: `${completion.name} completed. Claim your reward in Discord.`,
+      });
+      onDismissCompletion?.();
+    }
   }, [completion, notify, onDismissCompletion]);
+
   useEffect(() => {
     if (!notify || !workState || workState.phase === 'stopped') return;
     for (const item of workState.skippedQuests ?? []) {
       if (item.reason !== 'manual_play') continue;
-      const quest = views.ongoing.find(card => card.quest.id === item.questId)?.quest;
-      if (quest) notify({key: `manual-${quest.id}`, title: 'Automatically skipped by Work', message: `${quest.name} needs manual play. Work continues with eligible quests.`});
+      const quest = views.ongoing.find((card) => card.quest.id === item.questId)?.quest;
+      if (quest) {
+        notify({
+          key: `manual-${quest.id}`,
+          title: 'Automatically skipped by Work',
+          message: `${quest.name} needs manual play. Work continues with eligible quests.`,
+        });
+      }
     }
   }, [workState, views.ongoing, notify]);
-  useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = positions.current[view]; }, [view]);
-  useEffect(() => { if (openMenuQuestId && !visibleIds.has(openMenuQuestId)) { setMenu(null); heading.current?.focus(); } }, [visibleIds, openMenuQuestId]);
-  return <div className="workspace">
-    <aside className="sidebar">
-      <div className="brand"><AppMark className="brand-mark" /><span>Discord Auto Quest</span></div>
-      <nav aria-label="Your quests"><p className="nav-label">Your quests</p>
-        {(Object.keys(labels) as QuestView[]).map(key => <button className="nav-item" key={key} aria-current={view === key ? 'page' : undefined} onClick={() => { setMenu(null); setView(key); }}>
-          <NavIcon kind={key} /><span>{labels[key]}</span><span className="nav-count">{loading ? '—' : views[key].length}</span>
-        </button>)}
-      </nav><div className="sidebar-bottom">{connection}<AboutPopover /></div>
-    </aside>
-    <main className="quest-main">
-      <header className="workspace-header"><span><NavIcon kind={view} />{labels[view]} quests</span><div className="workspace-controls"><NotificationCenter onCompleted={() => { setView('completed'); heading.current?.focus(); }}/>{controls}</div></header>
-      {notices}
-      {completion && !notifications && <div className="completion-notice" role="status"><span>{completion.name} completed. Claim your reward in Discord.</span><button className="button secondary" onClick={()=>{setView('completed');onDismissCompletion?.();}}>View completed</button><button className="button secondary" aria-label="Dismiss completion notification" onClick={onDismissCompletion}>Dismiss</button></div>}
-      <div ref={scroll} className="workspace-scroll" onScroll={event => { positions.current[view] = event.currentTarget.scrollTop; }}>
-        <section className="quest-content" aria-labelledby="view-title">
-          <h1 id="view-title" ref={heading} tabIndex={-1}>{labels[view]} quests</h1><p className="view-description">{descriptions[view]}</p>
-          {stale && <p className="stale-notice" role="status">Showing your last successful read. Reconnecting to Discord…</p>}
-          <label className="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-            <span className="sr-only">Search {labels[view].toLowerCase()} quests</span><input type="search" value={queries[view]} placeholder="Search quests" onChange={e => setQueries({ ...queries, [view]: e.target.value })} />
-          </label>
-          {loading ? <div role="status" aria-label="Loading quests"><span className="sr-only">Loading quests…</span><div className="quest-grid" aria-hidden="true">{[1,2,3].map(n => <div className="card-skeleton" key={n}><div/><span/><span/></div>)}</div></div>
-            : view === 'ongoing' && workState && (views.ongoing.length > 0 || workState.phase !== 'stopped') ? <OngoingQuests cards={views.ongoing} work={workState} query={queries.ongoing} stale={stale} openMenuQuestId={openMenuQuestId} onMenuChange={setMenu} onClear={() => setQueries({...queries, ongoing: ''})}/>
-              : view === 'completed' && views.completed.length > 0 ? <CompletedQuests cards={views.completed} query={queries.completed} stale={stale} openMenuQuestId={openMenuQuestId} onMenuChange={setMenu} onClear={() => setQueries({ ...queries, completed: '' })} />
-                : cards.length ? <QuestIndex cards={cards} stale={stale} openMenuQuestId={openMenuQuestId} onMenuChange={setMenu} />
-              : <div className="empty-state"><NavIcon kind={view}/><h2>{queries[view].trim() ? 'No matching quests' : view === 'available' ? 'No available Orbs quests' : `No ${labels[view].toLowerCase()} quests`}</h2><p>{queries[view].trim() ? 'Try another quest, game, or publisher name.' : empty[view]}</p>{queries[view].trim() && <button className="button secondary" onClick={() => setQueries({ ...queries, [view]: '' })}>Clear search</button>}</div>}
-        </section>
+
+  useLayoutEffect(() => {
+    if (scroll.current) {
+      scroll.current.scrollTop = positions.current[view];
+      setScrolled(scroll.current.scrollTop > 8);
+    }
+  }, [view]);
+
+  useEffect(() => {
+    if (openMenuQuestId && !visibleIds.has(openMenuQuestId)) {
+      setMenu(null);
+      heading.current?.focus();
+    }
+  }, [visibleIds, openMenuQuestId]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('dialog[open]')) return;
+
+      if (event.key === '/') {
+        event.preventDefault();
+        searchInput.current?.focus();
+      } else if (event.key === '1') {
+        selectView('ongoing', true);
+      } else if (event.key === '2') {
+        selectView('available', true);
+      } else if (event.key === '3') {
+        selectView('completed', true);
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectView]);
+
+  const activeNavIndex = VIEW_ORDER.indexOf(view);
+  const workLive = workState?.phase === 'working' || workState?.phase === 'waiting';
+  const ambientMood =
+    view === 'completed'
+      ? 'completed'
+      : view === 'available'
+        ? `available-${availableSlide % 3}`
+        : 'ongoing';
+
+  function handleSidebarUpdates(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!updates) return;
+    if (updates.state?.version) {
+      if (updates.state.installed) {
+        updates.openReview(event.currentTarget);
+      } else {
+        void updates.download();
+      }
+      return;
+    }
+    void updates.check(true).then(() => {
+      if (notify && !updates.state?.version) {
+        notify({
+          title: 'Updates checked',
+          message: 'Checked for the latest Discord Auto Quest release.',
+          kind: 'info',
+        });
+      }
+    });
+  }
+
+  return (
+    <div className="workspace">
+      <div className="ambient-canvas" aria-hidden="true">
+        <div className={`ambient-wash${ambientMood === 'ongoing' ? ' active' : ''}`} data-mood="ongoing" />
+        <div className={`ambient-wash${ambientMood === 'available-0' ? ' active' : ''}`} data-mood="available-0" />
+        <div className={`ambient-wash${ambientMood === 'available-1' ? ' active' : ''}`} data-mood="available-1" />
+        <div className={`ambient-wash${ambientMood === 'available-2' ? ' active' : ''}`} data-mood="available-2" />
+        <div className={`ambient-wash${ambientMood === 'completed' ? ' active' : ''}`} data-mood="completed" />
       </div>
-    </main>
-  </div>;
+
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <AppMark />
+          </div>
+          <span className="brand-name">Discord Auto Quest</span>
+        </div>
+
+        <nav className="nav-section" aria-label="Your quests">
+          <div className="nav-list">
+            <div
+              className={`nav-active-pill${instantSwitch ? ' instant' : ''}`}
+              aria-hidden="true"
+              style={{ transform: `translateY(${activeNavIndex * 44 + 11}px)` }}
+            />
+            {VIEW_ORDER.map((key) => (
+              <button
+                type="button"
+                className="nav-item"
+                key={key}
+                aria-current={view === key ? 'page' : undefined}
+                onClick={() => selectView(key, false)}
+              >
+                <NavIcon kind={key} />
+                <span>{labels[key]}</span>
+                <span className="nav-right">
+                  {key === 'ongoing' && workLive && (
+                    <span className="nav-live-dot visible" aria-hidden="true" />
+                  )}
+                  <span className="nav-count">{loading ? '—' : views[key].length}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        <div className="sidebar-bottom sidebar-utils">
+          {updates && (
+            <button
+              type="button"
+              className="util-btn"
+              disabled={updates.checking || updates.installing}
+              onClick={handleSidebarUpdates}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 20h14" />
+              </svg>
+              <span>Updates</span>
+              {Boolean(updates.state?.version) && (
+                <span className="util-dot visible" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          <AboutPopover />
+          {connection}
+        </div>
+      </aside>
+
+      <main className="quest-main">
+        <header className={`workspace-header top-bar${scrolled ? ' scrolled' : ''}`}>
+          <label className={`search-field search-wrap${queries[view] ? ' has-value' : ''}`}>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <span className="sr-only">Search {labels[view].toLowerCase()} quests</span>
+            <input
+              ref={searchInput}
+              type="search"
+              value={queries[view]}
+              placeholder={placeholders[view]}
+              autoComplete="off"
+              onChange={(event) => setQueries({ ...queries, [view]: event.target.value })}
+            />
+            <span className="search-kbd" aria-hidden="true">
+              /
+            </span>
+            {queries[view] && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Clear search input"
+                onClick={() => {
+                  setQueries({ ...queries, [view]: '' });
+                  searchInput.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            )}
+          </label>
+
+          <div className="workspace-controls top-actions">
+            {onRefresh && <RefreshButton onRefresh={onRefresh} />}
+            <NotificationCenter
+              onCompleted={() => {
+                selectView('completed', true);
+                heading.current?.focus();
+              }}
+            />
+            {controls}
+          </div>
+        </header>
+
+        <div className="banners-stack">
+          {notices}
+          {stale && (
+            <div className="banner banner-stale stale-notice" role="status">
+              <span className="banner-text">
+                Showing your last successful read. Reconnecting to Discord…
+              </span>
+              {onRefresh && (
+                <button type="button" className="button secondary banner-btn" onClick={onRefresh}>
+                  Reconnect
+                </button>
+              )}
+            </div>
+          )}
+          {completion && !notifications && (
+            <div className="completion-notice banner banner-update" role="status">
+              <span className="banner-text">
+                {completion.name} completed. Claim your reward in Discord.
+              </span>
+              <div className="banner-actions">
+                <button
+                  type="button"
+                  className="button secondary banner-btn"
+                  onClick={() => {
+                    selectView('completed', false);
+                    onDismissCompletion?.();
+                  }}
+                >
+                  View completed
+                </button>
+                <button
+                  type="button"
+                  className="button secondary banner-btn"
+                  aria-label="Dismiss completion notification"
+                  onClick={onDismissCompletion}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          ref={scroll}
+          className="workspace-scroll"
+          onScroll={(event) => {
+            const top = event.currentTarget.scrollTop;
+            positions.current[view] = top;
+            setScrolled(top > 8);
+          }}
+        >
+          <section className="quest-content" aria-labelledby="view-title">
+            <div className="view-header">
+              <div>
+                <h1 id="view-title" ref={heading} tabIndex={-1}>
+                  {labels[view]} quests
+                </h1>
+                <p className="view-description">{descriptions[view]}</p>
+              </div>
+            </div>
+
+            <div className={`view-stage${instantSwitch ? ' instant' : ''}`} key={view}>
+              {loading ? (
+                <div role="status" aria-label="Loading quests">
+                  <span className="sr-only">Loading quests…</span>
+                  <div className="quest-grid" aria-hidden="true">
+                    {[1, 2, 3].map((n) => (
+                      <div className="card-skeleton" key={n}>
+                        <div />
+                        <span />
+                        <span />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : view === 'ongoing' && workState && (views.ongoing.length > 0 || workState.phase !== 'stopped') ? (
+                <OngoingQuests
+                  cards={views.ongoing}
+                  work={workState}
+                  query={queries.ongoing}
+                  stale={stale}
+                  openMenuQuestId={openMenuQuestId}
+                  onMenuChange={setMenu}
+                  onClear={() => setQueries({ ...queries, ongoing: '' })}
+                  onBrowseAvailable={() => selectView('available', false)}
+                />
+              ) : view === 'completed' && views.completed.length > 0 ? (
+                <CompletedQuests
+                  cards={views.completed}
+                  query={queries.completed}
+                  stale={stale}
+                  openMenuQuestId={openMenuQuestId}
+                  onMenuChange={setMenu}
+                  onClear={() => setQueries({ ...queries, completed: '' })}
+                />
+              ) : view === 'available' ? (
+                <>
+                  {!queries.available.trim() && views.available.length > 0 && (
+                    <AvailableFeatured
+                      cards={views.available}
+                      stale={stale}
+                      onSlideChange={setAvailableSlide}
+                    />
+                  )}
+                  {views.available.length > 0 ? (
+                    <section className="quest-group" aria-label="All available Orbs quests">
+                      <div className="section-head">
+                        <h2 className="section-title">
+                          All Orbs offers <span className="section-count">{cards.length}</span>
+                        </h2>
+                      </div>
+                      {cards.length > 0 ? (
+                        <QuestIndex
+                          cards={cards}
+                          stale={stale}
+                          openMenuQuestId={openMenuQuestId}
+                          onMenuChange={setMenu}
+                        />
+                      ) : (
+                        <div className="empty-state">
+                          <NavIcon kind={view} />
+                          <h2>No matching quests</h2>
+                          <p>Try another quest, game, or publisher name.</p>
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() => setQueries({ ...queries, available: '' })}
+                          >
+                            Clear search
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                  ) : (
+                    <div className="empty-state">
+                      <NavIcon kind={view} />
+                      <h2>No available Orbs quests</h2>
+                      <p>{empty.available}</p>
+                    </div>
+                  )}
+                </>
+              ) : cards.length > 0 ? (
+                <QuestIndex
+                  cards={cards}
+                  stale={stale}
+                  openMenuQuestId={openMenuQuestId}
+                  onMenuChange={setMenu}
+                />
+              ) : (
+                <div className="empty-state">
+                  <NavIcon kind={view} />
+                  <h2>
+                    {queries[view].trim()
+                      ? 'No matching quests'
+                      : `No ${labels[view].toLowerCase()} quests`}
+                  </h2>
+                  <p>
+                    {queries[view].trim()
+                      ? 'Try another quest, game, or publisher name.'
+                      : empty[view]}
+                  </p>
+                  {queries[view].trim() && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => setQueries({ ...queries, [view]: '' })}
+                    >
+                      Clear search
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
 }
+
+function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
+  const [spinning, setSpinning] = useState(false);
+  const timer = useRef<number | null>(null);
+  const tooltip = useTooltip('Refresh live feed');
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  return (
+    <button
+      type="button"
+      className={`icon-circle-btn${spinning ? ' spinning' : ''}`}
+      aria-label="Refresh live feed"
+      {...tooltip}
+      onClick={() => {
+        setSpinning(false);
+        requestAnimationFrame(() => setSpinning(true));
+        if (timer.current !== null) window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setSpinning(false), 420);
+        onRefresh();
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <path d="M21 3v6h-6" />
+      </svg>
+    </button>
+  );
+}
+
 function NavIcon({ kind }: { kind: QuestView }) {
-  return <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-    {kind === 'ongoing' ? <><path d="M5 4v16M10 5l10 7-10 7z"/></> : kind === 'available' ? <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></> : <><circle cx="12" cy="12" r="9"/><path d="m7 12 3.5 3.5L17 9"/></>}
-  </svg>;
+  return (
+    <svg
+      className="nav-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {kind === 'ongoing' ? (
+        <>
+          <path d="M5 4v16" />
+          <path d="M10 5l10 7-10 7z" />
+        </>
+      ) : kind === 'available' ? (
+        <>
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </>
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12.2 2.8 2.8L16.5 9.2" />
+        </>
+      )}
+    </svg>
+  );
 }
