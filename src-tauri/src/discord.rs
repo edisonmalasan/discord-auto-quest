@@ -562,41 +562,108 @@ impl DiscordState {
             self.pause("Work paused. Reconnect and confirm Stop.").await;
             return Err(AppError::network("Discord is disconnected."));
         };
-        let result=tokio::time::timeout(std::time::Duration::from_secs(10),async {
-            let runtime=driver::status(session).await?;
-            let active=self.work.lock().await.state.active_quest_id.clone();
-            if let Some(id)=active {
-                let kind=self.work.lock().await.state.active_task_kind.clone();
-                if runtime.quest_id.as_deref()!=Some(&id) || runtime.task_kind!=kind || runtime.phase!="working" {
-                    return Err(AppError::new(ErrorCode::OperationUncertain,runtime.message.unwrap_or_else(||"The active runtime could not be confirmed. Use Stop before continuing.".into()),false));
+        let result = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            let runtime = driver::status(session).await?;
+            let active = self.work.lock().await.state.active_quest_id.clone();
+            let mut finished_active = false;
+            if let Some(id) = active {
+                let kind = self.work.lock().await.state.active_task_kind.clone();
+                if runtime.quest_id.as_deref() != Some(&id)
+                    || runtime.task_kind != kind
+                    || runtime.phase != "working"
+                {
+                    return Err(AppError::new(
+                        ErrorCode::OperationUncertain,
+                        runtime.message.unwrap_or_else(|| {
+                            "The active runtime could not be confirmed. Use Stop before continuing."
+                                .into()
+                        }),
+                        false,
+                    ));
                 }
-                let quest=list.claimed.iter().find(|q|q.id==id).ok_or_else(||AppError::new(ErrorCode::OperationUncertain,"The active quest disappeared. Confirm Stop before continuing.",false))?;
-                if (quest.state==reader::QuestState::Completed && quest.completed_at.is_some()) || !quest.work_eligible || !quest.desktop_ready() {
+                let quest = list.claimed.iter().find(|q| q.id == id).ok_or_else(|| {
+                    AppError::new(
+                        ErrorCode::OperationUncertain,
+                        "The active quest disappeared. Confirm Stop before continuing.",
+                        false,
+                    )
+                })?;
+                if (quest.state == reader::QuestState::Completed && quest.completed_at.is_some())
+                    || !quest.work_eligible
+                    || !quest.desktop_ready()
+                {
                     driver::stop(session).await?;
-                    let mut work=self.work.lock().await;work.state.active_quest_id=None;work.state.active_task_kind=None;
+                    let mut work = self.work.lock().await;
+                    work.state.active_quest_id = None;
+                    work.state.active_task_kind = None;
+                    finished_active = true;
                 } else {
-                    let mut work=self.work.lock().await;work.update_overview(&list);work.state.message=skip_message(&work,&list,false);
+                    let mut work = self.work.lock().await;
+                    work.update_overview(&list);
+                    work.state.message = skip_message(&work, &list, false);
                     return Ok(());
                 }
-            } else if runtime.phase!="stopped" {
-                return Err(AppError::new(ErrorCode::OperationUncertain,"An existing runtime must be stopped before starting Work.",false));
+            } else if runtime.phase != "stopped" {
+                return Err(AppError::new(
+                    ErrorCode::OperationUncertain,
+                    "An existing runtime must be stopped before starting Work.",
+                    false,
+                ));
             }
-            let next={let work=self.work.lock().await;let queue=work.queue(&list);queue.first().map(|q|(q.id.clone(),q.selected_task_kind.clone().unwrap(),queue.len()-1))};
-            if let Some((id,kind,remaining))=next {
-                {let mut work=self.work.lock().await;work.state.phase=WorkPhase::Starting;work.state.active_quest_id=Some(id.clone());work.state.active_task_kind=Some(kind.clone());work.update_overview(&list);work.state.queued_count=remaining;}
+            let next = {
+                let work = self.work.lock().await;
+                let queue = work.queue(&list);
+                queue.first().map(|q| {
+                    (
+                        q.id.clone(),
+                        q.selected_task_kind.clone().unwrap(),
+                        queue.len() - 1,
+                    )
+                })
+            };
+            if let Some((id, kind, remaining)) = next {
+                {
+                    let mut work = self.work.lock().await;
+                    work.state.phase = WorkPhase::Starting;
+                    work.state.active_quest_id = Some(id.clone());
+                    work.state.active_task_kind = Some(kind.clone());
+                    work.update_overview(&list);
+                    work.state.queued_count = remaining;
+                }
                 self.emit_state().await;
                 self.work.lock().await.manage(&id);
-                driver::run_quest(session,&id,&kind).await?;
-                let confirmed=driver::status(session).await?;
-                if confirmed.phase!="working" || confirmed.quest_id.as_deref()!=Some(&id) || confirmed.task_kind.as_deref()!=Some(&kind) {
-                    return Err(AppError::new(ErrorCode::OperationUncertain,"Discord did not confirm the active Work job.",false));
+                driver::run_quest(session, &id, &kind).await?;
+                let confirmed = driver::status(session).await?;
+                if confirmed.phase != "working"
+                    || confirmed.quest_id.as_deref() != Some(&id)
+                    || confirmed.task_kind.as_deref() != Some(&kind)
+                {
+                    return Err(AppError::new(
+                        ErrorCode::OperationUncertain,
+                        "Discord did not confirm the active Work job.",
+                        false,
+                    ));
                 }
-                let mut work=self.work.lock().await;work.state.phase=WorkPhase::Working;work.state.message=skip_message(&work,&list,false);
+                let mut work = self.work.lock().await;
+                work.state.phase = WorkPhase::Working;
+                work.state.message = skip_message(&work, &list, false);
+            } else if finished_active {
+                let mut work = self.work.lock().await;
+                work.enabled = false;
+                work.state.phase = WorkPhase::Stopped;
+                work.state.active_quest_id = None;
+                work.state.active_task_kind = None;
+                work.update_overview(&list);
+                work.state.message = None;
             } else {
-                let mut work=self.work.lock().await;work.state.phase=WorkPhase::Waiting;work.update_overview(&list);work.state.message=skip_message(&work,&list,true);
+                let mut work = self.work.lock().await;
+                work.state.phase = WorkPhase::Waiting;
+                work.update_overview(&list);
+                work.state.message = skip_message(&work, &list, true);
             }
             Ok(())
-        }).await;
+        })
+        .await;
         match result {
             Ok(Ok(())) => {
                 drop(guard);
@@ -904,5 +971,97 @@ mod continuous_tests {
         assert_eq!(new_dispatches.load(Ordering::SeqCst), 1);
         state.stop_work().await.unwrap();
         new_server.abort();
+    }
+    #[tokio::test]
+    async fn auto_stops_when_the_last_accepted_quest_completes_and_emits_stopped_state() {
+        let (state, snapshot, dispatches, server) =
+            connected(feed(&[("only", "claimed", 10)])).await;
+        let phases = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let completions = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let phases_sink = phases.clone();
+        let completions_sink = completions.clone();
+        state.set_event_sink(Arc::new(move |event| match event {
+            WorkEvent::State(work) => phases_sink.lock().unwrap().push(work.phase),
+            WorkEvent::Completed(quest) => completions_sink.lock().unwrap().push(quest.quest_id),
+        }));
+        let started = state.start_work().await.unwrap();
+        assert_eq!(started.phase, WorkPhase::Working);
+        assert_eq!(started.active_quest_id.as_deref(), Some("only"));
+        *snapshot.lock().await = feed(&[("only", "completed", 10)]);
+        let finished = state.reconcile_work().await.unwrap();
+        assert_eq!(finished.phase, WorkPhase::Stopped);
+        assert!(finished.active_quest_id.is_none());
+        assert!(finished.active_task_kind.is_none());
+        assert!(finished.pending_quest_ids.is_empty());
+        assert_eq!(finished.queued_count, 0);
+        assert!(finished.message.is_none());
+        assert_eq!(state.work_status().await.phase, WorkPhase::Stopped);
+        assert_eq!(*completions.lock().unwrap(), vec!["only"]);
+        assert_eq!(phases.lock().unwrap().last(), Some(&WorkPhase::Stopped));
+        // Once auto-stopped, newly accepted quests must not start until Work is explicitly enabled again.
+        *snapshot.lock().await = feed(&[("only", "completed", 10), ("later", "claimed", 20)]);
+        assert_eq!(
+            state.reconcile_work().await.unwrap().phase,
+            WorkPhase::Stopped
+        );
+        assert_eq!(dispatches.load(Ordering::SeqCst), 1);
+        let restarted = state.start_work().await.unwrap();
+        assert_eq!(restarted.phase, WorkPhase::Working);
+        assert_eq!(restarted.active_quest_id.as_deref(), Some("later"));
+        assert_eq!(dispatches.load(Ordering::SeqCst), 2);
+        state.stop_work().await.unwrap();
+        server.abort();
+    }
+    #[tokio::test]
+    async fn auto_stops_when_only_skipped_quests_remain_after_active_quest_completes() {
+        let mut data = feed(&[("manual", "claimed", 1), ("active", "claimed", 2)]);
+        data["claimed"][0]["tasks"] = serde_json::json!(["ACHIEVEMENT_IN_ACTIVITY"]);
+        data["claimed"][0]["selectedTaskKind"] = serde_json::json!("ACHIEVEMENT_IN_ACTIVITY");
+        let (state, snapshot, dispatches, server) = connected(data).await;
+        assert_eq!(
+            state.start_work().await.unwrap().active_quest_id.as_deref(),
+            Some("active")
+        );
+        let mut done = feed(&[("manual", "claimed", 1), ("active", "completed", 2)]);
+        done["claimed"][0]["tasks"] = serde_json::json!(["ACHIEVEMENT_IN_ACTIVITY"]);
+        done["claimed"][0]["selectedTaskKind"] = serde_json::json!("ACHIEVEMENT_IN_ACTIVITY");
+        *snapshot.lock().await = done;
+        let finished = state.reconcile_work().await.unwrap();
+        assert_eq!(finished.phase, WorkPhase::Stopped);
+        assert!(finished.active_quest_id.is_none());
+        assert_eq!(finished.skipped_quests.len(), 1);
+        assert_eq!(finished.skipped_quests[0].quest_id, "manual");
+        assert_eq!(dispatches.load(Ordering::SeqCst), 1);
+        server.abort();
+    }
+    #[tokio::test]
+    async fn auto_stops_when_active_quest_becomes_ineligible_and_queue_is_empty() {
+        let (state, snapshot, dispatches, server) =
+            connected(feed(&[("only", "claimed", 1)])).await;
+        assert_eq!(state.start_work().await.unwrap().phase, WorkPhase::Working);
+        let mut expired = feed(&[("only", "claimed", 1)]);
+        expired["claimed"][0]["workEligible"] = serde_json::json!(false);
+        *snapshot.lock().await = expired;
+        let finished = state.reconcile_work().await.unwrap();
+        assert_eq!(finished.phase, WorkPhase::Stopped);
+        assert!(finished.active_quest_id.is_none());
+        assert_eq!(finished.skipped_quests.len(), 1);
+        assert_eq!(dispatches.load(Ordering::SeqCst), 1);
+        server.abort();
+    }
+    #[tokio::test]
+    async fn auto_stops_after_working_a_quest_accepted_while_waiting() {
+        let (state, snapshot, dispatches, server) = connected(feed(&[])).await;
+        assert_eq!(state.start_work().await.unwrap().phase, WorkPhase::Waiting);
+        *snapshot.lock().await = feed(&[("accepted", "claimed", 10)]);
+        let working = state.reconcile_work().await.unwrap();
+        assert_eq!(working.phase, WorkPhase::Working);
+        assert_eq!(working.active_quest_id.as_deref(), Some("accepted"));
+        *snapshot.lock().await = feed(&[("accepted", "completed", 10)]);
+        let finished = state.reconcile_work().await.unwrap();
+        assert_eq!(finished.phase, WorkPhase::Stopped);
+        assert!(finished.active_quest_id.is_none());
+        assert_eq!(dispatches.load(Ordering::SeqCst), 1);
+        server.abort();
     }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { discordStatus, listDiscordQuests, relaunchDiscord, startQuestWork, stopQuestWork, toAppError, questEnrollment, questWorkStatus, selectQuestDesktop } from '../lib/ipc';
 import type { EnrollmentRun, DesktopSelectionRun } from '../types/enrollment';
 import type { AppErrorShape } from '../types/errors';
@@ -42,7 +43,14 @@ export function useDiscord(): DiscordController {
   const generation = useRef(0);
   const reading = useRef<number | null>(null);
   const acting = useRef(false);
-  const needsStop = useRef(false);
+  const sessionActive = useRef(false);
+  const uncertainStop = useRef(false);
+
+  const applyWorkState = useCallback((next: WorkState) => {
+    if (uncertainStop.current && next.phase === 'stopped') return;
+    sessionActive.current = next.phase !== 'stopped';
+    setWorkState(next);
+  }, []);
 
   const poll = useCallback(async (epoch: number) => {
     if (reading.current === epoch) return;
@@ -52,27 +60,21 @@ export function useDiscord(): DiscordController {
     try {
       const [found, session] = await Promise.all([discordStatus(), questWorkStatus()]);
       if (!current()) return;
-      if (!(needsStop.current && session.phase === 'stopped')) {
-        needsStop.current = session.phase !== 'stopped';
-        setWorkState(session);
-      }
+      applyWorkState(session);
       statusRead = true; setStatus(found); setPhase(found.ready ? 'ready' : 'blocked');
       if (!found.ready) { setFresh(false); setError(null); return; }
       const quests = await listDiscordQuests();
       if (!current()) return;
       const overview = await questWorkStatus();
       if (!current()) return;
-      if (!(needsStop.current && overview.phase === 'stopped')) {
-        needsStop.current = overview.phase !== 'stopped';
-        setWorkState(overview);
-      }
+      applyWorkState(overview);
       setFeed(quests); setFresh(true); setError(null);
     } catch (failure) {
       if (!current()) return;
       setFresh(false); setError(toAppError(failure));
       if (!statusRead) setPhase('error');
     } finally { if (reading.current === epoch) reading.current = null; }
-  }, []);
+  }, [applyWorkState]);
 
   useEffect(() => {
     mounted.current = true;
@@ -82,8 +84,22 @@ export function useDiscord(): DiscordController {
     return () => { mounted.current = false; generation.current++; window.clearInterval(timer); };
   }, [poll]);
 
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listen<WorkState>('work-state', event => {
+      if (disposed || acting.current) return;
+      const wasActive = sessionActive.current;
+      applyWorkState(event.payload);
+      if (wasActive && event.payload.phase === 'stopped' && !uncertainStop.current) {
+        void poll(generation.current);
+      }
+    }).then(stop => { if (disposed) stop(); else unlisten = stop; }).catch(() => {});
+    return () => { disposed = true; unlisten?.(); };
+  }, [applyWorkState, poll]);
+
   const act = useCallback((action: Action) => {
-    if (acting.current || (action === 'work' && needsStop.current)) return;
+    if (acting.current || (action === 'work' && (sessionActive.current || uncertainStop.current))) return;
     acting.current = true;
     const epoch = ++generation.current;
     setPendingAction(action); setOperationError(null);
@@ -92,22 +108,29 @@ export function useDiscord(): DiscordController {
       try {
         let session: WorkState;
         if (action === 'restart') {
-          if (needsStop.current) {
+          if (sessionActive.current || uncertainStop.current) {
             session = await stopQuestWork();
             if (session.phase !== 'stopped') throw new Error('Stop Work before restarting Discord.');
+            uncertainStop.current = false;
           }
           await relaunchDiscord(); session = stoppedWork();
-        } else session = action === 'work' ? await startQuestWork() : await stopQuestWork();
+        } else {
+          session = action === 'work' ? await startQuestWork() : await stopQuestWork();
+          if (session.phase === 'stopped') uncertainStop.current = false;
+        }
         if (!mounted.current || generation.current !== epoch) return;
-        needsStop.current = session.phase !== 'stopped';
+        sessionActive.current = session.phase !== 'stopped';
         setWorkState(session);
         await poll(epoch);
       } catch (failure) {
         if (mounted.current && generation.current === epoch) {
           const problem = toAppError(failure);
           if (action === 'work' && problem.code === 'OPERATION_UNCERTAIN') {
-            needsStop.current = true;
+            uncertainStop.current = true;
+            sessionActive.current = true;
             setWorkState(previous => ({...previous, phase:'paused', message:problem.message}));
+          } else if (action === 'stop') {
+            uncertainStop.current = true;
           }
           setOperationError(problem);
         }

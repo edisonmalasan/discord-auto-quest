@@ -6,7 +6,7 @@ This project follows Semantic Versioning. Versions below 1.0 are provisional; pr
 
 - Redesign the desktop workspace shell with a calm obsidian palette, translucent sidebar and sticky top command bar, directional ambient lighting, integrated search with `/` shortcut, and `1` / `2` / `3` keyboard view navigation while preserving the existing quest card layout and proportions.
 - Add a single-surface Featured Orbs offers banner in Available with 1:1 pointer drag, progressive rubber-banding, momentum-projected snapping, and pagination controls (automatically hidden while searching).
-- Unify the global `Work my quests` and `Stop working` controls to matching geometry and visual weight, add an inline Work phase readout and manual `Refresh live feed` button with Smart Tooltips, and place `Updates`, `Settings & About` (with pill-switch Windows notifications), and `ConnectionStatus` in the lower sidebar rail.
+- Unify the global `Work my quests` and `Stop working` controls to matching geometry and visual weight, automatically stop Work (and return the button to `Work my quests`) once all eligible accepted quests finish, add an inline Work phase readout and manual `Refresh live feed` button with Smart Tooltips, and place `Updates`, `Settings & About` (with pill-switch Windows notifications), and `ConnectionStatus` in the lower sidebar rail.
 - Upgrade the Update and Acceptance confirmation dialogs to a 3-band obsidian surface with app mark, `v{current} → v{next} · Windows x64` metadata, amber active-Work callout, structured Markdown release notes, and separated footer; respect `prefers-reduced-motion` and `prefers-reduced-transparency`.
 
 ## 1.4.0 — 2026-11-29

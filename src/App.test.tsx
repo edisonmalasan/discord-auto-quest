@@ -212,4 +212,27 @@ describe('the quest workspace', () => {
   await userEvent.click(screen.getByRole('button', { name: 'Refresh live feed' }));
   await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(callsBefore));
  });
+ it('automatically resets the Work button back to Work my quests when all accepted quests finish', async () => {
+  work.mockImplementation(async () => {
+   backendWork = { ...stoppedWork(), phase: 'working', activeQuestId: '1', activeTaskKind: 'WATCH_VIDEO' };
+   return backendWork;
+  });
+  render(<App />);
+  await screen.findByText('Active Quest');
+  await userEvent.click(screen.getByRole('button', { name: 'Work my quests' }));
+  expect(await screen.findByRole('button', { name: 'Stop working' })).toBeEnabled();
+  // Backend completes the last accepted quest and emits stopped state
+  backendWork = stoppedWork();
+  list.mockResolvedValue(makeFeed({
+   claimed: [
+    makeQuest({ id: '1', name: 'Active Quest', state: 'completed', completedAt: '2026-12-10', rewardClaimState: 'unclaimed' }),
+    makeQuest({ id: '3', name: 'Finished Quest', state: 'completed', rewardClaimState: 'claimed' }),
+   ],
+   available: [makeQuest({ id: '2', name: 'Offered Quest' })],
+  }));
+  await act(async () => { nativeListeners.get('work-state')?.({ payload: stoppedWork() }); });
+  expect(await screen.findByRole('button', { name: 'Work my quests' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Stop working' })).not.toBeInTheDocument();
+  expect(await screen.findByText('No ongoing quests')).toBeInTheDocument();
+ });
 });

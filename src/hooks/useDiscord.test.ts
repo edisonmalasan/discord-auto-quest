@@ -13,6 +13,14 @@ const questEnrollment = vi.fn();
 const questWorkStatus = vi.fn();
 const selectQuestDesktop = vi.fn();
 let backendWork = stoppedWork();
+const nativeListeners = new Map<string, (event: {payload: unknown}) => void>();
+
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (event: string, handler: (event: {payload: unknown}) => void) => {
+    nativeListeners.set(event, handler);
+    return () => { if (nativeListeners.get(event) === handler) nativeListeners.delete(event); };
+  },
+}));
 
 vi.mock('../lib/ipc', () => ({
   questWorkStatus: () => questWorkStatus(),
@@ -37,6 +45,7 @@ const { useDiscord } = await import('./useDiscord');
 describe('useDiscord', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    nativeListeners.clear();
     backendWork=stoppedWork();
     questWorkStatus.mockImplementation(async()=>backendWork);
     relaunchDiscord.mockResolvedValue();
@@ -236,5 +245,43 @@ describe('useDiscord', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
     expect(result.current.feed).toEqual(feed);
     expect(result.current.error).toBeNull();
+  });
+
+  it('returns to stopped state and allows restarting Work when backend auto-stops after completing all tasks', async () => {
+    startQuestWork.mockImplementation(async () => {
+      backendWork = { ...stoppedWork(), phase: 'working', activeQuestId: '1', activeTaskKind: 'WATCH_VIDEO' };
+      return backendWork;
+    });
+    const { result } = renderHook(() => useDiscord());
+    await waitFor(() => expect(result.current.connectionState).toBe('connected'));
+    act(() => result.current.work());
+    await waitFor(() => expect(result.current.workState.phase).toBe('working'));
+    expect(result.current.working).toBe(true);
+    backendWork = stoppedWork();
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.working).toBe(false));
+    expect(result.current.workState.phase).toBe('stopped');
+    act(() => result.current.work());
+    await waitFor(() => expect(startQuestWork).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.working).toBe(true));
+  });
+
+  it('immediately reflects backend work-state stopped events and refreshes the quest feed', async () => {
+    startQuestWork.mockImplementation(async () => {
+      backendWork = { ...stoppedWork(), phase: 'working', activeQuestId: '1', activeTaskKind: 'WATCH_VIDEO' };
+      return backendWork;
+    });
+    const { result } = renderHook(() => useDiscord());
+    await waitFor(() => expect(result.current.connectionState).toBe('connected'));
+    await waitFor(() => expect(nativeListeners.has('work-state')).toBe(true));
+    act(() => result.current.work());
+    await waitFor(() => expect(result.current.working).toBe(true));
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    const readsBefore = listDiscordQuests.mock.calls.length;
+    backendWork = stoppedWork();
+    act(() => { nativeListeners.get('work-state')?.({ payload: stoppedWork() }); });
+    expect(result.current.working).toBe(false);
+    expect(result.current.workState.phase).toBe('stopped');
+    await waitFor(() => expect(listDiscordQuests.mock.calls.length).toBeGreaterThan(readsBefore));
   });
 });

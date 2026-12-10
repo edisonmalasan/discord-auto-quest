@@ -19,6 +19,7 @@ Introduces a calm obsidian desktop redesign with a translucent sidebar and stick
 
 ## Improvements
 
+- Automatically stop **Work my quests** (and return the button to its stopped state) once all eligible accepted quests finish, with instant live state sync from the backend.
 - Match **Work my quests** and **Stop working** to identical width, height, specular highlight, and primary visual weight so toggling never shifts the header layout, paired with an inline Work phase indicator.
 - Lead **Ongoing** directly with the active quest card under **Active now** (green `Working` badge and live progress ring) and include a **Browse Available** shortcut while Work is waiting.
 - Upgrade **Update** and **Acceptance** dialogs with a 3-band obsidian layout (`AppMark`, version transition metadata, amber active-Work callout, top-right close button, and separated footer) and restyle **Settings & About** with a pill-switch Windows notifications toggle.
