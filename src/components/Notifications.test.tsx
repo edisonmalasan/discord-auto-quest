@@ -32,3 +32,9 @@ it('deduplicates keyed notices, marks all read, routes completions, and closes w
   fireEvent.click(screen.getByRole('button',{name:'Notifications'}));const outside=screen.getByRole('textbox');outside.focus();fireEvent.pointerDown(outside);
   expect(screen.queryByRole('region',{name:'Notifications'})).toBeNull();expect(outside).toHaveFocus();
 });
+it('portals the floating toast to document.body outside .notification-center so backdrop-filter ancestors cannot clip it',()=>{
+  show();fireEvent.click(screen.getByText('Accept example'));
+  const toast=screen.getByRole('status');
+  expect(toast.parentElement).toBe(document.body);
+  expect(toast.closest('.notification-center')).toBeNull();
+});

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTooltip } from './SmartTooltip';
 
 interface NoticeInput { title: string; message: string; kind?: 'info' | 'success' | 'error' | 'completed'; key?: string }
@@ -88,14 +89,17 @@ export function NotificationCenter({onCompleted}: {onCompleted: () => void}) {
       </article>) : <p className="notification-empty">You’re all caught up.</p>}</div>
       <footer>Notifications from this app session</footer>
     </section>}
-    {notices.toast && <div className="notification-toast" role={notices.toast.kind === 'error' ? 'alert' : 'status'} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHeld(false); }}>
-      <span className={`notification-icon ${notices.toast.kind ?? 'info'}`}><NoticeIcon kind={notices.toast.kind}/></span>
-      <div>
-        <strong>{notices.toast.title}</strong>
-        <p>{notices.toast.message}</p>
-        {notices.toast.kind === 'completed' && <button type="button" onClick={() => { onCompleted(); notices.dismiss(); }}>View completed</button>}
-      </div>
-      <button type="button" aria-label="Dismiss notification" onClick={() => { notices.dismiss(); bell.current?.focus(); }}>×</button>
-    </div>}
+    {notices.toast && createPortal(
+      <div className="notification-toast" role={notices.toast.kind === 'error' ? 'alert' : 'status'} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHeld(false); }}>
+        <span className={`notification-icon ${notices.toast.kind ?? 'info'}`}><NoticeIcon kind={notices.toast.kind}/></span>
+        <div>
+          <strong>{notices.toast.title}</strong>
+          <p>{notices.toast.message}</p>
+          {notices.toast.kind === 'completed' && <button type="button" onClick={() => { onCompleted(); notices.dismiss(); }}>View completed</button>}
+        </div>
+        <button type="button" aria-label="Dismiss notification" onClick={() => { notices.dismiss(); bell.current?.focus(); }}>×</button>
+      </div>,
+      document.body,
+    )}
   </div>;
 }
