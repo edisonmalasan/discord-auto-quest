@@ -249,4 +249,29 @@ const samples = ([
   }
 ] as Partial<QuestSummary>[]).map(makeQuest);
 const views=buildQuestViews(makeFeed({claimed:samples.filter(q=>q.state!=='available'),available:samples.filter(q=>q.state==='available')}),Date.now());
-createRoot(document.getElementById('root')!).render(<QuestWorkspace views={views} loading={false} stale={false} controls={<button className="button primary" disabled>Work my quests</button>} connection={<div className="connection"><p><span className="status-dot connected"/>Discord connected</p><span className="connection-detail">Visual fixtures · sample data</span></div>}/>);
+createRoot(document.getElementById('root')!).render(
+  <QuestWorkspace
+    views={views}
+    loading={false}
+    stale={false}
+    controls={
+      <div className="global-controls work-controls">
+        <button type="button" className="button btn-global-work primary" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7.5 4.8v14.4L19 12z" />
+          </svg>
+          <span>Work my quests</span>
+        </button>
+      </div>
+    }
+    connection={
+      <div className="connection connection-card" data-state="connected">
+        <p className="connection-head">
+          <span className="status-dot connected" />
+          <span className="connection-title">Discord connected</span>
+        </p>
+        <p className="connection-sub">Visual fixtures · sample data</p>
+      </div>
+    }
+  />,
+);

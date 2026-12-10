@@ -185,38 +185,51 @@ export function EnrollmentProvider({
             }
           }}
         >
-          <h2 id="accept-title">{offer ? `Accept ${offer.name}?` : 'Review quest'}</h2>
-          <p id="accept-description">
-            {continuousWork
-              ? 'Continuous Work is on. Accepting this quest adds it to the active queue; it may start automatically when its turn arrives.'
-              : 'Acceptance adds this quest to your Discord account. Work starts only when you choose Work my quests.'}
-          </p>
+          <div className="modal-head">
+            <button
+              type="button"
+              className="modal-close-x"
+              aria-label="Close dialog"
+              disabled={pending && Boolean(offer)}
+              onClick={close}
+            >
+              ×
+            </button>
+            <h2 id="accept-title">{offer ? `Accept ${offer.name}?` : 'Review quest'}</h2>
+            <p id="accept-description">
+              {continuousWork
+                ? 'Continuous Work is on. Accepting this quest adds it to the active queue; it may start automatically when its turn arrives.'
+                : 'Acceptance adds this quest to your Discord account. Work starts only when you choose Work my quests.'}
+            </p>
+          </div>
+
           {pending && (
             <p className="acceptance-status" role="status">
               {offer ? 'Waiting for Discord to confirm…' : 'Reading the current offer…'}
             </p>
           )}
+
           {offer && (
-            <div className="acceptance-meta">
-              <div className="acceptance-meta-row">
-                <span className="acceptance-meta-label">Reward</span>
-                <span className="acceptance-reward">{offer.reward}</span>
+            <div className="acceptance-meta modal-band">
+              <div className="acceptance-meta-row meta-row">
+                <span className="acceptance-meta-label meta-label">Reward</span>
+                <span className="acceptance-reward meta-val-strong">{offer.reward}</span>
               </div>
               {offer.platform === 'desktop' && (
-                <div className="acceptance-meta-row">
-                  <span className="acceptance-meta-label">Platform</span>
+                <div className="acceptance-meta-row meta-row">
+                  <span className="acceptance-meta-label meta-label">Platform</span>
                   <span>
                     <strong>Desktop</strong>
                     {offer.requiresDesktopSelection && ' — selected after Discord confirms acceptance.'}
                   </span>
                 </div>
               )}
-              <div className="acceptance-meta-row">
-                <span className="acceptance-meta-label">Ends</span>
-                <span>{new Date(offer.expiresAt).toLocaleString()}</span>
+              <div className="acceptance-meta-row meta-row">
+                <span className="acceptance-meta-label meta-label">Ends</span>
+                <span className="tabular">{new Date(offer.expiresAt).toLocaleString()}</span>
               </div>
-              <div className="acceptance-tasks">
-                {offer.requirements.length > 1 && <p>Choose one task:</p>}
+              <div className="acceptance-tasks modal-tasks">
+                {offer.requirements.length > 1 ? <p>Choose one task:</p> : <p>Requirement</p>}
                 <ul>
                   {offer.requirements.map((task) => (
                     <li key={task.kind}>
@@ -227,25 +240,46 @@ export function EnrollmentProvider({
               </div>
             </div>
           )}
+
           {offer && (
-            <p className="acceptance-note">
+            <p className="acceptance-note modal-note">
               Only accept if you meet the offer requirements. Review full offer details in Discord if you are unsure.
             </p>
           )}
-          {error && <p role="alert">{error}</p>}
-          {disabled && <p role="status">Reconnect to Discord before confirming.</p>}
-          <div className="acceptance-buttons">
-            <button ref={cancel} className="button secondary" disabled={pending && Boolean(offer)} onClick={close}>
-              {offer ? 'Cancel' : 'Close'}
-            </button>
-            <button className="button secondary" disabled={pending} onClick={() => void handoff()}>
-              Open in Discord
-            </button>
-            {offer && (
-              <button className="button primary" disabled={pending || disabled} onClick={() => void confirm()}>
-                Confirm acceptance
+
+          {error && <p className="acceptance-alert" role="alert">{error}</p>}
+          {disabled && <p className="acceptance-alert" role="status">Reconnect to Discord before confirming.</p>}
+
+          <div className="acceptance-buttons modal-foot">
+            <div className="modal-foot-actions">
+              <button
+                ref={cancel}
+                type="button"
+                className="button secondary btn-modal sec"
+                disabled={pending && Boolean(offer)}
+                onClick={close}
+              >
+                {offer ? 'Cancel' : 'Close'}
               </button>
-            )}
+              <button
+                type="button"
+                className="button secondary btn-modal sec"
+                disabled={pending}
+                onClick={() => void handoff()}
+              >
+                Open in Discord
+              </button>
+              {offer && (
+                <button
+                  type="button"
+                  className="button primary btn-modal pri"
+                  disabled={pending || disabled}
+                  onClick={() => void confirm()}
+                >
+                  Confirm acceptance
+                </button>
+              )}
+            </div>
           </div>
         </dialog>
       )}

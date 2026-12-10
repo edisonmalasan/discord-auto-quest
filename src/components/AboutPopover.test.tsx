@@ -27,9 +27,9 @@ function tree() {
 }
 
 describe('AboutPopover', () => {
-  it('opens on trigger click, closes when pressing Escape on document even when focus is inside the popover, and restores focus to About Discord Auto Quest', async () => {
+  it('opens on trigger click, closes when pressing Escape on document even when focus is inside the popover, and restores focus to Settings & About', async () => {
     render(tree());
-    const trigger = screen.getByRole('button', { name: 'About Discord Auto Quest' });
+    const trigger = screen.getByRole('button', { name: 'Settings & About' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('About Discord Auto Quest', { selector: 'h2' })).not.toBeInTheDocument();
 
@@ -60,7 +60,7 @@ describe('AboutPopover', () => {
       </div>,
     );
 
-    const trigger = screen.getByRole('button', { name: 'About Discord Auto Quest' });
+    const trigger = screen.getByRole('button', { name: 'Settings & About' });
     await userEvent.click(trigger);
     expect(await screen.findByRole('button', { name: 'Check for updates' })).toBeInTheDocument();
 

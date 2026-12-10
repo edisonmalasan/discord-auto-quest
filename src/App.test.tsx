@@ -48,7 +48,7 @@ describe('the quest workspace', () => {
   expect(screen.getByText('Discord Auto Quest is already running')).toBeInTheDocument();
   expect(screen.getByRole('searchbox')).toHaveValue('Offered');
   expect(screen.getByRole('button',{name:/Available.*1/})).toHaveAttribute('aria-current','page');
-  expect(screen.getByRole('button',{name:'Stop'})).toBeEnabled();
+  expect(screen.getByRole('button',{name:'Stop working'})).toBeEnabled();
   expect(work).not.toHaveBeenCalled(); expect(stop).not.toHaveBeenCalled(); expect(restart).not.toHaveBeenCalled();
   await act(async()=>{await vi.advanceTimersByTimeAsync(5000);});
   expect(screen.queryByText('Discord Auto Quest is already running')).toBeNull();
@@ -95,7 +95,7 @@ describe('the quest workspace', () => {
  it('shows the brand and backend version with independent-project notices in About', async () => {
   render(<App />); await screen.findByText('Active Quest');
   expect(screen.getAllByText('Discord Auto Quest').length).toBeGreaterThan(0);
-  await userEvent.click(screen.getByRole('button', { name: 'About Discord Auto Quest' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Settings & About' }));
   expect(await screen.findByText('0.1.0')).toBeInTheDocument();
   expect(screen.getByText(/not affiliated with, endorsed by/i)).toBeInTheDocument();
  });
@@ -103,14 +103,14 @@ describe('the quest workspace', () => {
   render(<App />); await screen.findByText('Active Quest');
   expect(screen.getAllByRole('button', { name: 'Work my quests' })).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Work my quests' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Stop working' }));
   await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
  });
  it('arms continuous Work with an empty queue and reports waiting', async()=>{
   list.mockResolvedValue(makeFeed()); render(<App/>);
   await screen.findByText('No ongoing quests');
   await userEvent.click(screen.getByRole('button',{name:'Work my quests'}));
-  expect(await screen.findByRole('button',{name:'Stop'})).toBeEnabled();
+  expect(await screen.findByRole('button',{name:'Stop working'})).toBeEnabled();
   expect(screen.getByText('Waiting for accepted quests')).toBeInTheDocument();
  });
  it('refreshes the percentage ring during Work and keeps completion tied to Discord', async () => {
@@ -125,7 +125,7 @@ describe('the quest workspace', () => {
    list.mockResolvedValue(makeFeed({ claimed: [{ ...video, taskDetails: [{ ...video.taskDetails![0], value }] }] }));
    await act(async()=>{await vi.advanceTimersByTimeAsync(4000);});
    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow',String(value));
-   expect(screen.getByRole('button',{name:'Stop'})).toBeEnabled();
+   expect(screen.getByRole('button',{name:'Stop working'})).toBeEnabled();
    expect(screen.getByRole('button',{name:/Completed.*0/})).toBeInTheDocument();
   }
   list.mockResolvedValue(makeFeed({ claimed: [{ ...video, state:'completed', completedAt:'2026-10-24' }] }));
@@ -144,7 +144,7 @@ describe('the quest workspace', () => {
   render(<App />); await screen.findByText('Active Quest');
   await userEvent.click(screen.getByRole('button', { name: 'Work my quests' }));
   expect(await screen.findByText('The quest operation did not attach.')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Stop working' })).not.toBeInTheDocument();
  });
  it('keeps last data visible but disables live actions until a failed poll recovers',async()=>{
   vi.useFakeTimers();render(<App/>);await act(async()=>{});
@@ -196,5 +196,20 @@ describe('the quest workspace', () => {
   await userEvent.click(await within(nav).findByRole('button', { name: /Completed.*0/ }));
   expect(screen.getByText('No completed quests')).toBeInTheDocument();
   expect(screen.queryByText('No matching quests')).toBeNull();
+ });
+ it('supports keyboard shortcuts for view switching and search focus, plus manual refresh', async () => {
+  render(<App />); await screen.findByText('Active Quest');
+  const nav = screen.getByRole('navigation', { name: 'Your quests' });
+  fireEvent.keyDown(document, { key: '2' });
+  expect(within(nav).getByRole('button', { name: /Available.*1/ })).toHaveAttribute('aria-current', 'page');
+  fireEvent.keyDown(document, { key: '3' });
+  expect(within(nav).getByRole('button', { name: /Completed.*1/ })).toHaveAttribute('aria-current', 'page');
+  fireEvent.keyDown(document, { key: '1' });
+  expect(within(nav).getByRole('button', { name: /Ongoing.*1/ })).toHaveAttribute('aria-current', 'page');
+  fireEvent.keyDown(document, { key: '/' });
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  const callsBefore = list.mock.calls.length;
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh live feed' }));
+  await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(callsBefore));
  });
 });

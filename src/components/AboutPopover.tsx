@@ -4,6 +4,7 @@ import { UpdateSettings } from './UpdateCenter';
 
 export function AboutPopover() {
   const [open, setOpen] = useState(false);
+  const [instant, setInstant] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -28,18 +29,40 @@ export function AboutPopover() {
   }, [open]);
 
   return (
-    <div className="about" ref={root}>
+    <div className="about about-anchor" ref={root}>
       <button
-        className="about-trigger"
+        type="button"
+        className="about-trigger util-btn"
         ref={trigger}
         aria-expanded={open}
         aria-controls="about-content"
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          setInstant(event.detail === 0);
+          setOpen((previous) => !previous);
+        }}
       >
-        About Discord Auto Quest
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+        <span>Settings &amp; About</span>
       </button>
       {open && (
-        <div id="about-content" className="about-content">
+        <div
+          id="about-content"
+          className={`about-content${instant ? ' instant' : ''}`}
+          role="dialog"
+          aria-label="Settings and About"
+        >
           <Colophon />
           <UpdateSettings />
         </div>

@@ -17,7 +17,7 @@ let updateEvent: (event: { payload: UpdateState }) => void;
 function tree(working = false) {
   return <UpdateProvider working={working}><AboutPopover /><UpdateCenter /></UpdateProvider>;
 }
-async function about() { await userEvent.click(screen.getByRole('button', { name: 'About Discord Auto Quest' })); }
+async function about() { await userEvent.click(screen.getByRole('button', { name: 'Settings & About' })); }
 
 beforeEach(() => {
   preferences = { enabled: false, installed: true };
@@ -241,7 +241,7 @@ describe('update controls', () => {
     expect(modalNotes).not.toBeNull();
 
     expect(within(dialog).queryByRole('link', { name: 'Unsafe' })).not.toBeInTheDocument();
-    expect(document.querySelector('img')).toBeNull();
+    expect(modalNotes?.querySelector('img')).toBeNull();
     expect(modalNotes).toHaveTextContent('<img src=x onerror=alert(1)>');
   });
 
@@ -259,5 +259,20 @@ describe('update controls', () => {
 
     expect(dialog.querySelector('.update-release-notes')).not.toBeInTheDocument();
     expect(within(dialog).queryByText('Release notes')).not.toBeInTheDocument();
+  });
+
+  it('shows version transition metadata, Work callout, restart hint, and close button in the update dialog', async () => {
+    render(tree(true));
+    await userEvent.click(await screen.findByRole('button', { name: 'Review update' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update to 1.2.0?' });
+
+    expect(within(dialog).getByText('v1.1.0')).toBeInTheDocument();
+    expect(within(dialog).getByText('v1.2.0')).toBeInTheDocument();
+    expect(within(dialog).getByText('Windows x64')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Active Work will stop cleanly before installing/)).toBeInTheDocument();
+    expect(within(dialog).getByText('App will restart automatically')).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close update dialog' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
