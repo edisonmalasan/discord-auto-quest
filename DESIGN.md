@@ -112,7 +112,7 @@ Available membership and counts include only confirmed positive Orbs rewards, be
 
 ## Continuous sessions, updates, and notifications
 
-The global Work control starts a continuous session, including with an empty queue, and transitions cleanly between `Work my quests` and `Stop working`. Connection recovery never silently resumes an uncertain job.
+The global Work control starts a session, including with an empty queue, and transitions cleanly between `Work my quests` and `Stop working`. Once all eligible accepted quests finish, Work automatically stops after confirming runtime cleanup and immediately returns the button to `Work my quests`. Connection recovery never silently resumes an uncertain job.
 
 Application updates use a compact inline banner (and a sidebar `Updates` trigger) opening a 3-band obsidian confirmation dialog:
 
