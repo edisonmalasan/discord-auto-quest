@@ -29,10 +29,10 @@ describe('CompletedQuests', () => {
     ]);
     for (const region of regions) expect(region).toHaveClass('quest-group');
     expect(within(regions[0]).getByRole('heading', { level: 2, name: /^Unclaimed rewards 1$/ })).toBeInTheDocument();
-    expect(within(regions[0]).getByText('Completed quests with rewards ready to claim in Discord.')).toBeInTheDocument();
+    expect(within(regions[0]).getByRole('button', { name: 'Claim in Discord' })).toBeEnabled();
     expect(within(regions[0]).getByRole('article', { name: 'Unclaimed Orb' })).toBeInTheDocument();
     expect(within(regions[1]).getByRole('heading', { level: 2, name: /^Claimed rewards 2$/ })).toBeInTheDocument();
-    expect(within(regions[1]).getByText('Rewards you have already claimed.')).toBeInTheDocument();
+    expect(within(regions[1]).getAllByRole('button', { name: 'View reward in Discord' })).toHaveLength(2);
     expect(within(regions[1]).getByRole('article', { name: 'Claimed Orb' })).toBeInTheDocument();
     expect(within(regions[1]).getByRole('article', { name: 'Claimed Badge' })).toBeInTheDocument();
     expect(within(regions[2]).getByRole('heading', { level: 2, name: /^Other completed 1$/ })).toBeInTheDocument();

@@ -39,6 +39,13 @@ export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, 
           ? 'Starting…'
           : 'Working';
 
+  const queue = [...filtered.active, ...filtered.pending];
+  const badges = new Map<string, string>();
+  for (const card of groups.active) badges.set(card.quest.id, activeStatus);
+  groups.pending.forEach((card, index) => {
+    badges.set(card.quest.id, !running ? 'Pending' : index === 0 ? 'Up next' : 'Queued');
+  });
+
   return (
     <>
       {work.phase === 'waiting' && (
@@ -61,48 +68,9 @@ export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, 
         </p>
       )}
 
-      {filtered.active.length > 0 && (
-        <section className="quest-group" aria-label="Active now">
-          <div className="section-head">
-            <h2 className="section-title">
-              Active now <span className="section-count">{activeStatus}</span>
-            </h2>
-            <p className="section-subtitle">Progress updates live from your Discord desktop client.</p>
-          </div>
-          <QuestIndex
-            cards={filtered.active}
-            {...props}
-            badges={new Map(filtered.active.map((card) => [card.quest.id, activeStatus]))}
-          />
-        </section>
-      )}
-
-      {filtered.pending.length > 0 && (
-        <section className="quest-group" aria-label="Pending">
-          <div className="section-head">
-            <h2 className="section-title">
-              Pending <span className="section-count">{filtered.pending.length}</span>
-            </h2>
-            <p className="section-subtitle">
-              {!running
-                ? 'Starts in this order when you enable Work.'
-                : work.phase === 'paused'
-                  ? 'On hold until Work resumes.'
-                  : 'Runs automatically in this order.'}
-            </p>
-          </div>
-          <QuestIndex
-            cards={filtered.pending}
-            {...props}
-            badges={
-              new Map(
-                groups.pending.map((card, index) => [
-                  card.quest.id,
-                  !running ? 'Pending' : index === 0 ? 'Up next' : 'Queued',
-                ]),
-              )
-            }
-          />
+      {queue.length > 0 && (
+        <section className="quest-group" aria-label="Work queue">
+          <QuestIndex cards={queue} {...props} badges={badges} />
         </section>
       )}
 
@@ -112,11 +80,7 @@ export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, 
             <h2 className="section-title">
               Needs manual play <span className="section-count">{filtered.manual.length}</span>
             </h2>
-            <p className="section-subtitle">
-              {running
-                ? 'Automatically skipped by Work. Complete these objectives in Discord.'
-                : 'Work automatically skips these objectives when started.'}
-            </p>
+            <p className="section-subtitle">Skipped by Work</p>
           </div>
           <QuestIndex
             cards={filtered.manual}

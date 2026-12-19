@@ -2,10 +2,10 @@
 name: discord-auto-quest
 description: A calm obsidian desktop workspace for live Discord quests, pairing Steam-inspired spatial depth with preserved Discord-style quest cards and original brand identity.
 colors:
-  ground: "#111318"
+  ground: "#101116"
   surface: "#171920"
   surface-2: "#1c1f27"
-  sidebar: "rgba(17, 19, 24, 0.78)"
+  sidebar: "#14151c"
   header: "rgba(17, 19, 24, 0.82)"
   card: "#191b22"
   card-hero: "#20232d"
@@ -41,8 +41,8 @@ typography:
   sans: "'gg sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
   mono: "ui-monospace, 'Cascadia Code', Consolas, monospace"
 layout:
-  sidebar: "232px"
-  content-inset: "28px"
+  sidebar: "224px"
+  content-inset: "clamp(24px, 2.7vw, 46px)"
   card-gap: "16px"
   card-width: "360–440px at supported desktop sizes"
 rounded:
@@ -60,33 +60,34 @@ Discord Auto Quest uses a calm obsidian desktop shell inspired by modern dark ga
 
 ## Workspace shell and ambient depth
 
-The window grounds itself on deep obsidian (`#111318`) with subtle, directional ambient lighting washes (`.ambient-canvas`) keyed to the active view: cool indigo for **Ongoing**, warm directional washes for **Available** featured offers, and calm emerald for **Completed**. Ambient lighting crossfades smoothly (`380ms ease`) and is hidden when `prefers-reduced-transparency: reduce` is active.
+The window grounds itself on deep obsidian (`#101116`) with subtle, directional ambient lighting washes (`.ambient-canvas`) keyed to the active view: cool indigo for **Ongoing**, warm directional washes for **Available** featured offers, and calm emerald for **Completed**. Ambient lighting crossfades smoothly (`380ms ease`) and is hidden when `prefers-reduced-transparency: reduce` is active.
 
-### Left sidebar (`232px`)
+### Sidebar and compact navigation
 
-A translucent obsidian rail (`rgba(17, 19, 24, 0.78)`) holds:
+The 224px sidebar uses a solid obsidian surface. A 32px quest badge and the app name sit above **Quests**. Ongoing, Available, and Completed retain their counts when the user searches. A tinted indigo background and count badge identify the selected view.
 
-- **Brand header:** `30×30` rounded quest-badge mark and `Discord Auto Quest` title (`14.5px`, weight `700`, `-0.02em`).
-- **Primary navigation:** `Ongoing`, `Available`, and `Completed` with a sliding vertical active pill (`3px × 20px`), clean icons, search-independent `tabular-nums` counts (`—` while loading), and a quiet `6px` green live dot beside `Ongoing` while Work is running or waiting.
-- **Lower utility stack:** an `Updates` button (with a subtle indicator dot when a newer version is available), `Settings & About` (opening an origin-aware popover anchored at bottom-left with version/licence details, `Check for updates`, and an optional pill-switch `Windows notifications` toggle for installed copies), and a grounded `ConnectionStatus` card pinned at the bottom showing live Discord readiness or deliberate recovery actions (`Restart Discord`, `Try again`, `Check again`).
+**Updates** and **Settings & About** sit above the Discord connection status. A dot marks a new version. Connection problems expose the relevant action, including **Restart Discord**, **Try again**, or **Check again**.
+
+From 781px through 1010px, the connected sidebar becomes an 80px rail. Navigation labels sit below their icons. Utility buttons keep their accessible names and tooltips. The full sidebar returns for connection recovery so messages and buttons remain readable. At 780px and below, navigation stacks above the workspace.
 
 ### Sticky top command bar
 
-A translucent sticky top bar (`rgba(17, 19, 24, 0.82)`, `backdrop-filter: blur(18px) saturate(140%)`) sits above the workspace with an Apple-style soft scroll-edge fade when scrolled (`scrollTop > 8`) instead of a harsh permanent divider:
+A translucent sticky top bar (`rgba(17, 19, 24, 0.82)`, `backdrop-filter: blur(18px) saturate(140%)`) sits above the workspace with a subtle bottom rule and a soft fade after 8px of scrolling.
 
 - **Recessed search input:** per-view placeholder (`Search ongoing quests…`, `Search available Orbs quests…`, `Search completed quests…`), `/` keyboard shortcut hint, and an inline clear button (`×`) when non-empty. Each view retains its own search query and scroll position during the session.
-- **Right action cluster:** circular `Refresh live feed` button (400 ms spin on click), circular `Notifications` bell button (red circular unread count badge, origin-aware dropdown panel), Smart Tooltips (`340ms` initial hover delay, instant `0ms` sibling handoff within `260ms`), an understated inline Work phase indicator (`Working · 1 of N`, `Waiting for quests`, `Work paused`, hidden on narrower viewports), and one global `Work my quests` / `Stop working` primary button.
+- **Right action cluster** groups Refresh and Notifications beside a divider and one global Work button. Refresh spins once on click. A lavender dot signals unread notifications, and the bell’s accessible name includes the unread count.
 - **Consistent Work / Stop toggle:** both `Work my quests` (blurple `#5865f2`) and `Stop working` (crimson `#c83e4d`) share the exact same `158px` minimum width, `38px` height, `8px` radius, specular top highlight, and primary visual weight so toggling never shifts header layout.
 
 ### Inline banners and views
 
 Compact inline banners (`.banners-stack`) sit cleanly beneath the top bar for application updates, Work recovery/operation alerts (with a `Confirm Stop` quick action when Work is paused), and stale-feed notices (with a `Reconnect` action).
 
-- **Ongoing:** opens first. When Work is active, the running quest leads directly as its preserved `QuestCard` under **Active now** (with a green `Working` badge and live progress ring — no separate horizontal progress strip), followed by **Pending** (`Up next`, `Queued`, or `Pending` when stopped), **Needs manual play** (`Auto-skipped` or `Manual play`), and **Needs attention**. When Work is waiting for accepted quests, a waiting callout offers a `Browse Available` shortcut.
-- **Available:** when not searching, leads with a single-surface cinematic **Featured Orbs offers** banner showcasing up to three live Available offers with 1:1 pointer drag, progressive rubber-banding (`c = 0.55`), momentum-projected slide snapping (`d = 0.994`), expanding pagination dots, and prev/next arrows. Below it sits **All Orbs offers** in the standard responsive quest grid.
+- **Ongoing** leads with one grid of original quest cards. The active card stays first during search. **Up next** and **Queued** follow the full backend order even when a search hides an earlier card. Stopped sessions show **Pending**. **Needs manual play** and **Needs attention** remain separate. Waiting sessions offer **Browse Available**.
+- The Ongoing heading shows the active quest or session phase. Remaining time comes from the last fresh Discord reading when the active task matches the measured task and uses seconds. It does not count down between readings. Reaching the target hides the estimate while Discord confirms completion.
+- **Available** features up to three Orbs offers with artwork, a title, reward, end date and acceptance button. Drag, pagination dots and arrows change the slide. The position indicator shows the current offer and total. Searching hides the banner and filters the original cards under **All Orbs offers**.
 - **Completed:** presents a clean header with no summary stat strip, grouping cards into **Unclaimed rewards** first and **Claimed rewards** below. **Other completed** (expired or unconfirmed reward status) remains hidden whenever empty and appears only when Discord actually returns such an entry, keeping sidebar counts and visible cards honest.
 
-The responsive grid uses container queries (`container-name: quests`) to show one, two, and three columns (`440px`, `896px`, `1352px` max widths) so a lone card stays compact and left-aligned. Below `780px`, the sidebar stacks cleanly on top of the main workspace with zero horizontal overflow down to `320px`. The development-only visual fixture entry is excluded from production builds.
+The responsive grid uses container queries (`container-name: quests`) to show one, two, and three columns (`440px`, `896px`, `1352px` max widths) so a lone card stays compact and left-aligned. The development-only visual fixture entry is excluded from production builds.
 
 ## Preserved quest card anatomy and type
 

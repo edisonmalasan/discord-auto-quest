@@ -10,9 +10,9 @@ interface Props {
   onClear?: () => void;
 }
 
-const sections: ReadonlyArray<{ key: keyof CompletedGroups; title: string; subtitle: string }> = [
-  { key: 'unclaimed', title: 'Unclaimed rewards', subtitle: 'Completed quests with rewards ready to claim in Discord.' },
-  { key: 'claimed', title: 'Claimed rewards', subtitle: 'Rewards you have already claimed.' },
+const sections: ReadonlyArray<{ key: keyof CompletedGroups; title: string; subtitle?: string }> = [
+  { key: 'unclaimed', title: 'Unclaimed rewards' },
+  { key: 'claimed', title: 'Claimed rewards' },
   { key: 'other', title: 'Other completed', subtitle: 'Expired rewards or quests whose reward status could not be confirmed.' },
 ];
 
@@ -31,7 +31,7 @@ export function CompletedQuests({ cards, query, onClear, ...props }: Props) {
               <h2 className="section-title">
                 {title} <span className="section-count">{items.length}</span>
               </h2>
-              <p className="section-subtitle">{subtitle}</p>
+              {subtitle && <p className="section-subtitle">{subtitle}</p>}
             </div>
             <QuestIndex cards={items} {...props} />
           </section>
