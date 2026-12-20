@@ -17,11 +17,6 @@ const labels: Record<QuestView, string> = {
   available: 'Available',
   completed: 'Completed',
 };
-const descriptions: Record<QuestView, string> = {
-  ongoing: 'Your accepted quests, ready to work.',
-  available: 'Orbs rewards only. Review an offer before accepting.',
-  completed: 'Your completed quests and rewards.',
-};
 const placeholders: Record<QuestView, string> = {
   ongoing: 'Search ongoing quests…',
   available: 'Search available Orbs quests…',
@@ -167,8 +162,7 @@ function WorkspaceShell({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selectView]);
 
-  const activeNavIndex = VIEW_ORDER.indexOf(view);
-  const workLive = workState?.phase === 'working' || workState?.phase === 'waiting';
+  const active = views.ongoing.find((card) => card.quest.id === workState?.activeQuestId);
   const ambientMood =
     view === 'completed'
       ? 'completed'
@@ -216,12 +210,8 @@ function WorkspaceShell({
         </div>
 
         <nav className="nav-section" aria-label="Your quests">
+          <div className="nav-label" aria-hidden="true">Quests</div>
           <div className="nav-list">
-            <div
-              className={`nav-active-pill${instantSwitch ? ' instant' : ''}`}
-              aria-hidden="true"
-              style={{ transform: `translateY(${activeNavIndex * 44 + 11}px)` }}
-            />
             {VIEW_ORDER.map((key) => (
               <button
                 type="button"
@@ -233,9 +223,6 @@ function WorkspaceShell({
                 <NavIcon kind={key} />
                 <span>{labels[key]}</span>
                 <span className="nav-right">
-                  {key === 'ongoing' && workLive && (
-                    <span className="nav-live-dot visible" aria-hidden="true" />
-                  )}
                   <span className="nav-count">{loading ? '—' : views[key].length}</span>
                 </span>
               </button>
@@ -248,6 +235,7 @@ function WorkspaceShell({
             <button
               type="button"
               className="util-btn"
+              title="Updates"
               disabled={updates.checking || updates.installing}
               onClick={handleSidebarUpdates}
             >
@@ -383,12 +371,12 @@ function WorkspaceShell({
         >
           <section className="quest-content" aria-labelledby="view-title">
             <div className="view-header">
-              <div>
-                <h1 id="view-title" ref={heading} tabIndex={-1}>
-                  {labels[view]} quests
-                </h1>
-                <p className="view-description">{descriptions[view]}</p>
-              </div>
+              <h1 id="view-title" ref={heading} tabIndex={-1}>
+                {labels[view]} quests
+              </h1>
+              {view === 'ongoing' && workState && !loading && !stale && (
+                <WorkStatus work={workState} active={active} />
+              )}
             </div>
 
             <div className={`view-stage${instantSwitch ? ' instant' : ''}`} key={view}>
@@ -510,6 +498,34 @@ function WorkspaceShell({
   );
 }
 
+function WorkStatus({ work, active }: { work: WorkState; active?: QuestViews['ongoing'][number] }) {
+  if (work.phase === 'stopped') return null;
+  const label = {
+    working: active?.quest.name ?? 'Working',
+    waiting: 'Waiting for quests',
+    paused: 'Work paused',
+    starting: 'Starting…',
+    stopping: 'Stopping…',
+  }[work.phase];
+  const progress = active?.progress;
+  const remaining = work.phase === 'working' && progress?.unit === 'seconds' &&
+    progress.taskKind === work.activeTaskKind && !active?.expired
+    ? Math.ceil(progress.target - progress.value)
+    : 0;
+
+  return (
+    <div className="work-status-text" data-phase={work.phase}>
+      <span className="phase-dot" />
+      <span className="work-status-label" title={label}>{label}</span>
+      {remaining > 0 && (
+        <span className="work-remaining">
+          {Math.floor(remaining / 60)}m {String(remaining % 60).padStart(2, '0')}s left
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
   const [spinning, setSpinning] = useState(false);
   const timer = useRef<number | null>(null);
@@ -565,15 +581,13 @@ function NavIcon({ kind }: { kind: QuestView }) {
     >
       {kind === 'ongoing' ? (
         <>
-          <path d="M5 4v16" />
-          <path d="M10 5l10 7-10 7z" />
+          <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0" />
+          <path d="M10 8l6 4-6 4z" />
         </>
       ) : kind === 'available' ? (
         <>
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <circle cx="12" cy="12" r="10" />
+          <path d="m16 8-2.5 5.5L8 16l2.5-5.5z" />
         </>
       ) : (
         <>

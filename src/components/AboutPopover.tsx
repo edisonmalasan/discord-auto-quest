@@ -33,6 +33,7 @@ export function AboutPopover() {
       <button
         type="button"
         className="about-trigger util-btn"
+        title="Settings & About"
         ref={trigger}
         aria-expanded={open}
         aria-controls="about-content"
@@ -50,9 +51,8 @@ export function AboutPopover() {
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 16v-4" />
-          <path d="M12 8h.01" />
+          <path d="m9.5 4 .5-2h4l.5 2 3 1.75 2-.55 2 3.5-1.5 1.5v3.6l1.5 1.5-2 3.5-2-.55-3 1.75-.5 2h-4l-.5-2-3-1.75-2 .55-2-3.5L4 13.8v-3.6L2.5 8.7l2-3.5 2 .55z" />
+          <circle cx="12" cy="12" r="3.5" />
         </svg>
         <span>Settings &amp; About</span>
       </button>

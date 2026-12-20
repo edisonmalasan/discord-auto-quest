@@ -223,32 +223,12 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
                 <div className="featured-scrim" />
                 <div className="featured-content">
                   <div className="featured-copy">
-                    <div className="featured-meta">
-                      <span>
-                        Promoted by{' '}
-                        {quest.publisherVerified === true && (
-                          <svg
-                            className="verified-badge"
-                            aria-label="Verified publisher"
-                            viewBox="0 0 16 16"
-                          >
-                            <path
-                              fill="#3ba55d"
-                              d="m8 0 2 2 3-.1.5 3 2.5 2-2 2 .1 3-3 .5L8 16l-2-2-3 .1-.5-3L0 8l2-2-.1-3 3-.5z"
-                            />
-                            <path
-                              fill="none"
-                              stroke="white"
-                              strokeWidth="1.6"
-                              d="m4 8 2.5 2.5L12 5"
-                            />
-                          </svg>
-                        )}
-                        <strong>{quest.publisher ?? 'Publisher unavailable'}</strong>
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular">{formatEndDate(quest.expiresAt)}</span>
-                    </div>
+                    <span className="featured-label">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m10 3 2.6 8L20 13l-7.4 2L10 22l-2.5-7L1 13l6.5-2zM19 1v7m-3.5-3.5h7" />
+                      </svg>
+                      Featured offer
+                    </span>
                     <div className="featured-wordmark">
                       <QuestImage
                         src={quest.logotype}
@@ -257,13 +237,15 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
                         fallback={<span>{quest.gameTitle ?? quest.name}</span>}
                       />
                     </div>
-                    <p className="featured-desc">{describeOffer(card)}</p>
-                  </div>
-                  <div className="featured-actions">
-                    <span className="featured-reward">
-                      {quest.rewardOrbs !== null && <OrbIcon />}
-                      {rewardLabel}
-                    </span>
+                    <div className="featured-meta">
+                      <span className="featured-reward">
+                        {quest.rewardOrbs !== null && <OrbIcon />}
+                        {rewardLabel}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular">{formatEndDate(quest.expiresAt)}</span>
+                    </div>
+                    <p className="sr-only">{describeOffer(card)}</p>
                     <button
                       type="button"
                       className="featured-btn"
@@ -315,6 +297,7 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
                 <path d="m15 18-6-6 6-6" />
               </svg>
             </button>
+            <span className="carousel-position" aria-hidden="true">{activeSlide + 1} / {featured.length}</span>
             <button
               type="button"
               className="carousel-arrow"

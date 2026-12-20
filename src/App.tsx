@@ -1,7 +1,6 @@
 import { QuestWorkspace } from './components/QuestWorkspace';
 import { useDiscord } from './hooks/useDiscord';
 import { buildQuestViews } from './lib/quest-view';
-import { workOverview } from './lib/work-overview';
 import { ConnectionStatus } from './components/ConnectionStatus';
 import { useState } from 'react';
 import { EnrollmentProvider } from './components/Enrollment';
@@ -30,21 +29,6 @@ function Workspace({ discord }: { discord: ReturnType<typeof useDiscord> }) {
     ? buildQuestViews(discord.feed, Date.now())
     : { ongoing: [], available: [], completed: [] };
   const acceptanceBlocked = ['starting', 'stopping', 'paused'].includes(discord.workState.phase);
-  const overview = workOverview(views.ongoing, discord.workState);
-  const eligibleCount = overview.active.length + overview.pending.length;
-
-  const workStatusLabel =
-    discord.workState.phase === 'working'
-      ? `Working · 1 of ${Math.max(1, eligibleCount)}`
-      : discord.workState.phase === 'waiting'
-        ? 'Waiting for quests'
-        : discord.workState.phase === 'paused'
-          ? 'Work paused'
-          : discord.workState.phase === 'starting'
-            ? 'Starting…'
-            : discord.workState.phase === 'stopping'
-              ? 'Stopping…'
-              : null;
 
   const workButtonLabel =
     discord.pendingAction === 'restart'
@@ -112,16 +96,6 @@ function Workspace({ discord }: { discord: ReturnType<typeof useDiscord> }) {
           <div className="global-controls work-controls">
             {discord.feed?.desktopApp === false && (
               <p className="desktop-notice">Working quests requires the Discord desktop client.</p>
-            )}
-            {workStatusLabel && (
-              <span
-                className="work-status-text visible"
-                data-phase={discord.workState.phase}
-                aria-hidden="true"
-              >
-                <span className="phase-dot" />
-                <span>{workStatusLabel}</span>
-              </span>
             )}
             <button
               type="button"
