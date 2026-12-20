@@ -2,6 +2,13 @@
 
 This project follows Semantic Versioning. Versions below 1.0 are provisional; prereleases are intended for testing.
 
+## 1.6.0 — 2026-12-20
+
+- Show active and pending quests in a single grid, keeping the active card visible during search and preserving queue order.
+- Show remaining time for the active timed task when Discord supplies matching progress.
+- Use a compact sidebar on narrow desktop windows and expand it for connection recovery.
+- Simplify featured offers and completed reward headings while preserving quest card design and actions.
+
 ## 1.5.0 — 2026-12-10
 
 - Redesign the desktop workspace shell with a calm obsidian palette, translucent sidebar and sticky top command bar, directional ambient lighting, integrated search with `/` shortcut, and `1` / `2` / `3` keyboard view navigation while preserving the existing quest card layout and proportions.
