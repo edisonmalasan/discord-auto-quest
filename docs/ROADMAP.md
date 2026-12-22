@@ -132,3 +132,9 @@ Verified locally: 209 frontend/tooling tests across 29 files, backend unit/integ
 Ongoing puts the active quest and pending cards in one grid, preserves queue order during search, and keeps manual and unavailable quests separate. The heading shows remaining time from matching Discord task progress. A compact sidebar keeps two columns at 880 × 600 when connected. The same quest cards appear in all three views.
 
 Verified locally with 211 tests, a production frontend build, and the acceptance, wording, notice and content checks. Chrome checks of the built frontend used simulated desktop responses at 1200 × 820, 880 × 600, 1024 × 700, 1440 × 900 and 390 × 780. These checks covered the three views, original desktop card dimensions, Work and Stop, Settings and connection recovery. Live Discord and native Windows verification remain open.
+
+## Living workspace — unreleased
+
+Implemented a session stage with a liquid orb in Ongoing, orb flight into Completed on confirmed completion, ambient lighting from each quest's accent colour, and the navigation, count, reorder, toast, popover and dialog motion described in `DESIGN.md`, with `Ctrl+F` / `Ctrl+K` search focus. Loops run only for live state and everything collapses under reduced motion. Quest cards are unchanged.
+
+Verification is by automated tests and a simulated-backend visual fixture (`src/test/preview.html`). Live Discord checks and packaged-app checks remain unverified.

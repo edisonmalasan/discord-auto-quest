@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePresence } from '../hooks/usePresence';
 import { Colophon } from './Colophon';
 import { UpdateSettings } from './UpdateCenter';
 
 export function AboutPopover() {
   const [open, setOpen] = useState(false);
   const [instant, setInstant] = useState(false);
+  const panel = usePresence(open, instant ? 0 : undefined);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -56,12 +58,14 @@ export function AboutPopover() {
         </svg>
         <span>Settings &amp; About</span>
       </button>
-      {open && (
+      {panel.mounted && (
         <div
           id="about-content"
           className={`about-content${instant ? ' instant' : ''}`}
           role="dialog"
           aria-label="Settings and About"
+          data-leaving={panel.leaving || undefined}
+          inert={panel.leaving}
         >
           <Colophon />
           <UpdateSettings />

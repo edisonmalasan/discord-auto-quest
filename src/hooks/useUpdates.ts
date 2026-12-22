@@ -21,22 +21,27 @@ export function useUpdates() {
   const mounted = useRef(false), checkBusy = useRef(false), installBusy = useRef(false), preferenceBusy = useRef(false);
   const revision = useRef(0);
 
-  const check = useCallback(async (manual = false) => {
-    if (checkBusy.current || installBusy.current) return;
+  /** The outcome, or null when another check or an install is already running. */
+  const check = useCallback(async (manual = false): Promise<UpdateState | { status: 'error'; message: string } | null> => {
+    if (checkBusy.current || installBusy.current) return null;
     checkBusy.current = true;
     setChecking(true);
     if (manual) { setError(null); setCheckMessage(null); }
     const generation = revision.current;
     try {
       const result = await checkForUpdates();
-      if (!mounted.current) return;
+      if (!mounted.current) return null;
       if (result.status === 'error') {
         if (manual) setError(result.message ?? 'Could not check for updates. Try again later.');
       } else {
         if (generation === revision.current) setState(result);
         if (manual && result.status === 'up-to-date') setCheckMessage('You’re up to date.');
       }
-    } catch (failure) { if (mounted.current && manual) setError(message(failure)); }
+      return result;
+    } catch (failure) {
+      if (mounted.current && manual) setError(message(failure));
+      return { status: 'error', message: message(failure) };
+    }
     finally { checkBusy.current = false; if (mounted.current) setChecking(false); }
   }, []);
 

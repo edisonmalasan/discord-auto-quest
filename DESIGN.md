@@ -60,7 +60,7 @@ Discord Auto Quest uses a calm obsidian desktop shell inspired by modern dark ga
 
 ## Workspace shell and ambient depth
 
-The window grounds itself on deep obsidian (`#101116`) with subtle, directional ambient lighting washes (`.ambient-canvas`) keyed to the active view: cool indigo for **Ongoing**, warm directional washes for **Available** featured offers, and calm emerald for **Completed**. Ambient lighting crossfades smoothly (`380ms ease`) and is hidden when `prefers-reduced-transparency: reduce` is active.
+The window grounds itself on deep obsidian (`#101116`) with subtle, directional ambient lighting washes (`.ambient-canvas`) keyed to the active view. In **Ongoing** and **Available** the wash takes the accent colour of the quest on show, read from Discord, instead of a fixed mood; **Completed** stays calm emerald. Ambient lighting crossfades (`380ms ease`) and is hidden when `prefers-reduced-transparency: reduce` is active.
 
 ### Sidebar and compact navigation
 
@@ -83,7 +83,8 @@ A translucent sticky top bar (`rgba(17, 19, 24, 0.82)`, `backdrop-filter: blur(1
 Compact inline banners (`.banners-stack`) sit cleanly beneath the top bar for application updates, Work recovery/operation alerts (with a `Confirm Stop` quick action when Work is paused), and stale-feed notices (with a `Reconnect` action).
 
 - **Ongoing** leads with one grid of original quest cards. The active card stays first during search. **Up next** and **Queued** follow the full backend order even when a search hides an earlier card. Stopped sessions show **Pending**. **Needs manual play** and **Needs attention** remain separate. Waiting sessions offer **Browse Available**.
-- The Ongoing heading shows the active quest or session phase. Remaining time comes from the last fresh Discord reading when the active task matches the measured task and uses seconds. It does not count down between readings. Reaching the target hides the estimate while Discord confirms completion.
+- A **session stage** sits at the top of Ongoing and replaces the header status text and the waiting callout. A liquid orb fills to the active quest's measured percent, beside the quest name, the time left and the next quest in the queue, over that quest's own art. A stopped session states how many quests are ready and the Orbs to earn. Remaining time comes from the last fresh Discord reading when the active task matches the measured task and uses seconds. It does not count down between readings. Reaching the target hides the estimate while Discord confirms completion.
+- **Completion:** once Discord confirms a completion, orbs fly from the stage into **Completed**. The flight plays once per completion and is skipped when the window is hidden or reduced motion is set.
 - **Available** features up to three Orbs offers with artwork, a title, reward, end date and acceptance button. Drag, pagination dots and arrows change the slide. The position indicator shows the current offer and total. Searching hides the banner and filters the original cards under **All Orbs offers**.
 - **Completed:** presents a clean header with no summary stat strip, grouping cards into **Unclaimed rewards** first and **Claimed rewards** below. **Other completed** (expired or unconfirmed reward status) remains hidden whenever empty and appears only when Discord actually returns such an entry, keeping sidebar counts and visible cards honest.
 
@@ -123,16 +124,19 @@ Application updates use a compact inline banner (and a sidebar `Updates` trigger
 
 Installed copies expose optional Windows notifications via a pill-switch checkbox in **Settings & About**; portable copies link directly to the GitHub release page (`Download new ZIP`).
 
-The top-bar bell dropdown retains up to 50 recent app-session messages, unread indicators, expandable full instructions, `Mark all read`, outside dismissal, and Escape focus restoration. Interruptible corner toasts expire after five seconds and pause while hovered or focused. Critical Work recovery remains visible outside transient toasts. No message history is persisted.
+The top-bar bell dropdown retains up to 50 recent app-session messages, unread indicators, expandable full instructions, `Mark all read`, outside dismissal, and Escape focus restoration. Up to three interruptible corner toasts stack and expire after five seconds and pause while hovered or focused. Critical Work recovery remains visible outside transient toasts. No message history is persisted.
 
 ## Motion, choreography, and accessibility
 
 Motion follows a restrained desktop budget using shared curves (`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, `--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`, `--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1)`):
 
 - **Instant press feedback:** buttons, nav items, and utility controls scale subtly (`0.97` / `0.95` / `0.94`) over `100ms var(--ease-out)` on `:active`.
-- **Pointer-gated hovers:** all hover backgrounds and border shifts are gated behind `@media (hover: hover) and (pointer: fine)`. There are no card hover lifts, neon glows, looping decorations, or poll-driven entrance effects.
+- **Pointer-gated hovers:** all hover backgrounds and border shifts are gated behind `@media (hover: hover) and (pointer: fine)`. There are no card hover lifts or neon glows. Loops run only while they report live state (Work running, loading, refreshing). Entrances never replay on a poll.
 - **Origin-aware vs. centered entrances:** popovers (`Settings & About` from bottom-left, `Notifications` and card `•••` menus from top-right) scale from `0.95` over `180ms var(--ease-out)`. Modals stay centered (`scale(0.96)` via `@starting-style` over `200ms var(--ease-out)`). Toasts enter from bottom (`translateY(16px) scale(0.97)` over `250ms var(--ease-drawer)`).
-- **Zero latency for keyboard power actions:** keyboard shortcuts (`1`/`2`/`3` view switching, `/` search focus) and keyboard-opened menus/popovers transition instantaneously (`0ms`).
-- **Accessibility preferences:** `@media (prefers-reduced-motion: reduce)` collapses transitions and removes transform motion; `@media (prefers-reduced-transparency: reduce)` replaces translucent chrome with solid obsidian surfaces and disables ambient washes.
+- **Zero latency for keyboard power actions:** keyboard shortcuts (`1`/`2`/`3` view switching, `/`, `Ctrl+F` and `Ctrl+K` search focus) and keyboard-opened menus/popovers transition instantaneously (`0ms`).
+- **Navigation and counts:** a sliding indicator follows the selected view, and a live dot marks **Ongoing** while Work runs. A progress hairline under the top bar shows from every view. Counts roll to new values. View changes are direction-aware. Cards enter once per view change and glide when the queue reorders, never on a poll. Loading skeletons shimmer, and the Work button's play and stop glyphs morph.
+- **Overlays:** toasts stack up to three with a visible clock. Popovers animate out as well as in, and dialogs grow from the button that opened them.
+- **Quest cards are unchanged.**
+- **Accessibility preferences:** `@media (prefers-reduced-motion: reduce)` collapses every transition, loop and flight and removes transform motion; `@media (prefers-reduced-transparency: reduce)` replaces translucent chrome with solid obsidian surfaces and disables ambient washes.
 
 The [roadmap](docs/ROADMAP.md) records verified progress.

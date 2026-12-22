@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeFeed, makeQuest } from '../test/fixtures/quests';
-import { buildQuestViews, completedGroups, searchQuests } from './quest-view';
+import { buildQuestViews, completedGroups, featuredOffers, questAccent, searchQuests } from './quest-view';
 
 const now = Date.parse('2026-10-23T00:00:00Z');
 describe('quest views', () => {
@@ -82,5 +82,24 @@ describe('quest views', () => {
     expect(groups.claimed.map(c => c.quest.id)).toEqual(['claimed-orb', 'claimed-badge']);
     expect(groups.other.map(c => c.quest.id)).toEqual(['expired', 'unknown']);
     expect(completedGroups([])).toEqual({ unclaimed: [], claimed: [], other: [] });
+  });
+});
+
+describe('quest view details', () => {
+  const task = (value: number) => ({ kind: 'PLAY_ON_DESKTOP', value, target: 900, unit: 'seconds' as const, platform: 'Desktop' });
+  it('reports 99 percent, not 100, until the target is reached', () => {
+    const percentAt = (value: number) => buildQuestViews(makeFeed({ claimed: [makeQuest({ state: 'claimed', taskDetails: [task(value)] })] }), now).ongoing[0].progress?.percent;
+    expect(percentAt(899)).toBe(99);
+    expect(percentAt(900)).toBe(100);
+  });
+  it('accepts only six-digit hex accents', () => {
+    const card = (accent: string | null) => buildQuestViews(makeFeed({ available: [makeQuest({ accent })] }), now).available[0];
+    expect(questAccent(card('#1a2B3c'))).toBe('#1a2B3c');
+    for (const bad of ['red', '#fff', '#12345g', 'url(x)', '#1234567', null]) expect(questAccent(card(bad))).toBeNull();
+    expect(questAccent(undefined)).toBeNull();
+  });
+  it('features at most three offers with artwork first', () => {
+    const views = buildQuestViews(makeFeed({ available: [makeQuest({ id: 'a' }), makeQuest({ id: 'b' }), makeQuest({ id: 'c', banner: 'https://example.com/c.png' }), makeQuest({ id: 'd', banner: 'https://example.com/d.png' }), makeQuest({ id: 'e' })] }), now);
+    expect(featuredOffers(views.available).map(c => c.quest.id)).toEqual(['c', 'd', 'a']);
   });
 });

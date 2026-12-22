@@ -105,10 +105,10 @@ describe('useDiscord', () => {
     await waitFor(() => expect(result.current.feed).not.toBeNull());
     const original = result.current.feed;
     listDiscordQuests.mockRejectedValueOnce({ code: 'NETWORK_UNAVAILABLE', message: 'Connection lost', retryable: true });
-    act(() => result.current.refresh());
+    act(() => { void result.current.refresh(); });
     await waitFor(() => expect(result.current.stale).toBe(true));
     expect(result.current.feed).toBe(original);
-    act(() => result.current.refresh());
+    act(() => { void result.current.refresh(); });
     await waitFor(() => expect(result.current.stale).toBe(false));
     expect(result.current.error).toBeNull();
   });
@@ -160,7 +160,7 @@ describe('useDiscord', () => {
     act(() => result.current.stop());
     await waitFor(() => expect(result.current.operationError?.message).toContain('Stop failed'));
     listDiscordQuests.mockResolvedValue({ available: [], claimed: [], expired: 77, desktopApp: true, runningGames: [] });
-    act(() => result.current.refresh());
+    act(() => { void result.current.refresh(); });
     await waitFor(() => expect(result.current.feed?.expired).toBe(77));
     expect(result.current.operationError?.message).toContain('Stop failed');
     expect(result.current.working).toBe(true);
@@ -258,7 +258,7 @@ describe('useDiscord', () => {
     await waitFor(() => expect(result.current.workState.phase).toBe('working'));
     expect(result.current.working).toBe(true);
     backendWork = stoppedWork();
-    act(() => result.current.refresh());
+    act(() => { void result.current.refresh(); });
     await waitFor(() => expect(result.current.working).toBe(false));
     expect(result.current.workState.phase).toBe('stopped');
     act(() => result.current.work());

@@ -58,6 +58,14 @@ export function EnrollmentProvider({
     const element = dialog.current;
     if (id && element) {
       if (!element.open) {
+        // The dialog is centred, so growing from the button that opened it only
+        // needs that button's distance from the middle of the window.
+        const from = origin.current?.getBoundingClientRect();
+        if (from?.width) {
+          const x = from.left + from.width / 2 - window.innerWidth / 2;
+          const y = from.top + from.height / 2 - window.innerHeight / 2;
+          element.style.transformOrigin = `calc(50% + ${x}px) calc(50% + ${y}px)`;
+        }
         if (element.showModal) element.showModal();
         else element.setAttribute('open', '');
       }
@@ -157,7 +165,8 @@ export function EnrollmentProvider({
   async function handoff() {
     if (!id) return;
     try {
-      await openQuestInDiscord(id);
+      const { instruction } = await openQuestInDiscord(id);
+      if (instruction) notifications?.notify({ title: 'Quest message', message: instruction });
     } catch (failure) {
       setError(toAppError(failure).message);
     }
@@ -248,7 +257,8 @@ export function EnrollmentProvider({
           )}
 
           {error && <p className="acceptance-alert" role="alert">{error}</p>}
-          {disabled && <p className="acceptance-alert" role="status">Reconnect to Discord before confirming.</p>}
+          {/* The review itself makes the controller busy, which is not a lost connection. */}
+          {disabled && !pending && <p className="acceptance-alert" role="status">Reconnect to Discord before confirming.</p>}
 
           <div className="acceptance-buttons modal-foot">
             <div className="modal-foot-actions">

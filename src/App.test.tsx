@@ -236,3 +236,16 @@ describe('the quest workspace', () => {
   expect(await screen.findByText('No ongoing quests')).toBeInTheDocument();
  });
 });
+
+describe('a failed Work start', () => {
+ it('shows a banner that Dismiss removes', async () => {
+  vi.clearAllMocks(); backendWork=stoppedWork(); nativeListeners.clear(); activation.mockResolvedValue(false);
+  status.mockResolvedValue({ installed: true, ready: true, action: null, profile: null }); list.mockResolvedValue(feed);
+  work.mockRejectedValue({ code: 'NETWORK_UNAVAILABLE', message: 'Discord refused to start Work', retryable: true });
+  render(<App/>); await act(async()=>{});
+  await act(async()=>{screen.getByRole('button',{name:'Work my quests'}).click();});
+  expect(await screen.findByText('Discord refused to start Work')).toBeInTheDocument();
+  await act(async()=>{screen.getByRole('button',{name:'Dismiss'}).click();});
+  expect(screen.queryByText('Discord refused to start Work')).toBeNull();
+ });
+});
