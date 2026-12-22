@@ -29,6 +29,10 @@ pub struct Install {
 /// The file Chromium writes the chosen debugging port into.
 const DEVTOOLS_PORT_FILE: &str = "DevToolsActivePort";
 
+/// Run a console tool without flashing a console window over the application.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 impl Install {
     /// Find Discord on this machine.
     ///
@@ -77,7 +81,7 @@ impl Install {
             use std::os::windows::process::CommandExt;
             std::process::Command::new("tasklist")
                 .args(["/FI", "IMAGENAME eq Discord.exe", "/FO", "CSV", "/NH"])
-                .creation_flags(0x08000000)
+                .creation_flags(CREATE_NO_WINDOW)
                 .output()
                 .ok()
                 .filter(|output| output.status.success())
@@ -172,8 +176,10 @@ fn process_list_has_discord(output: &str) -> bool {
 /// application never does it on its own.
 #[cfg(windows)]
 fn stop_running_discord() {
+    use std::os::windows::process::CommandExt;
     let _ = std::process::Command::new("taskkill")
         .args(["/F", "/T", "/IM", "Discord.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
