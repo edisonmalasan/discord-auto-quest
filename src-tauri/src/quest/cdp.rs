@@ -53,6 +53,20 @@ impl Target {
     }
 }
 
+/// How many unread events are kept while nobody is reading them.
+///
+/// The connection lives as long as the application, and the page reports every
+/// line it prints. Without a limit, those lines pile up for hours.
+const EVENT_LIMIT: usize = 256;
+
+/// Keep an event for a later reader, letting go of the oldest when full.
+fn keep_event(buffered: &mut VecDeque<Value>, event: Value) {
+    if buffered.len() == EVENT_LIMIT {
+        buffered.pop_front();
+    }
+    buffered.push_back(event);
+}
+
 /// A live connection to one target's renderer.
 pub struct Session {
     reader_task: tokio::task::JoinHandle<()>,
@@ -231,7 +245,7 @@ impl Session {
 
             // Not our answer. It is an event, and it is kept for whoever is
             // reading them.
-            self.buffered.push_back(answer);
+            keep_event(&mut self.buffered, answer);
         }
     }
 
@@ -312,6 +326,17 @@ mod tests {
 
         assert_eq!(target.title, "");
         assert_eq!(target.url, "");
+    }
+
+    #[test]
+    fn unread_events_are_bounded_and_the_newest_survive() {
+        let mut buffered = VecDeque::new();
+        for index in 0..EVENT_LIMIT + 10 {
+            keep_event(&mut buffered, json!(index));
+        }
+        assert_eq!(buffered.len(), EVENT_LIMIT);
+        assert_eq!(buffered.front(), Some(&json!(10)));
+        assert_eq!(buffered.back(), Some(&json!(EVENT_LIMIT + 9)));
     }
 
     #[test]

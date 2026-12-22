@@ -89,6 +89,7 @@ mod recovery_tests {
             let (session, server) = operation_session(false).await;
             let state = DiscordState {
                 session: Mutex::new(Some(session)),
+                client: ClientProbe(|| Some(true)),
                 ..Default::default()
             };
             if !work {
@@ -267,9 +268,26 @@ mod recovery_tests {
     }
 }
 
+/// Whether the Discord client process is alive. `None` means it is unknown.
+///
+/// A job only lives inside the client's renderer, so a client that has exited
+/// has certainly released it, even though nothing is left to confirm it.
+struct ClientProbe(fn() -> Option<bool>);
+impl Default for ClientProbe {
+    fn default() -> Self {
+        Self(|| discord::Install::locate()?.is_running())
+    }
+}
+impl ClientProbe {
+    async fn has_exited(&self) -> bool {
+        matches!(tokio::task::spawn_blocking(self.0).await, Ok(Some(false)))
+    }
+}
+
 /// The application's serialized connection and continuous Work owner.
 #[derive(Default)]
 pub struct DiscordState {
+    client: ClientProbe,
     session: Mutex<Option<Session>>,
     operation: Mutex<()>,
     work: Mutex<crate::quest::work::Ledger>,
@@ -549,7 +567,10 @@ impl DiscordState {
             Err(error) => {
                 let error = AppError::new(
                     ErrorCode::OperationUncertain,
-                    format!("Work paused. Reconnect and confirm Stop. ({error})"),
+                    format!(
+                        "Work paused. Reconnect and confirm Stop. ({})",
+                        error.message
+                    ),
                     false,
                 );
                 self.pause(error.message.clone()).await;
@@ -673,7 +694,7 @@ impl DiscordState {
                 *guard = None;
                 drop(guard);
                 let cause = match failure {
-                    Ok(Err(error)) => error.to_string(),
+                    Ok(Err(error)) => error.message,
                     _ => "Discord stopped answering".into(),
                 };
                 let error = AppError::new(
@@ -685,6 +706,11 @@ impl DiscordState {
                 Err(error)
             }
         }
+    }
+    /// Forget a job whose end is certain.
+    async fn release_work(&self) -> WorkState {
+        self.work.lock().await.state = WorkState::default();
+        self.emit_state().await
     }
     /// Stop remains available in Paused. Unknown cancellation never permits new Work.
     pub async fn stop_work(&self) -> AppResult<WorkState> {
@@ -700,9 +726,15 @@ impl DiscordState {
             work.state.message = None;
         }
         self.emit_state().await;
+        // Without a session, reattaching to a closed client would wait in vain.
+        if self.session.lock().await.is_none() && self.client.has_exited().await {
+            return Ok(self.release_work().await);
+        }
         if let Err(error) = self.attach_locked().await {
-            self.pause("Stop could not be confirmed. Reconnect and try Stop again.")
-                .await;
+            self.pause(
+                "Stop could not be confirmed. Quit Discord completely, then confirm Stop again.",
+            )
+            .await;
             return Err(error);
         }
         let mut guard = self.session.lock().await;
@@ -714,14 +746,16 @@ impl DiscordState {
         match result {
             Ok(Ok(())) => {
                 drop(guard);
-                self.work.lock().await.state = WorkState::default();
-                Ok(self.emit_state().await)
+                Ok(self.release_work().await)
             }
             failure => {
                 *guard = None;
                 drop(guard);
+                if self.client.has_exited().await {
+                    return Ok(self.release_work().await);
+                }
                 let cause = match failure {
-                    Ok(Err(error)) => error.to_string(),
+                    Ok(Err(error)) => error.message,
                     _ => "Discord stopped answering".into(),
                 };
                 let error = AppError::new(
@@ -811,6 +845,8 @@ mod continuous_tests {
         (
             DiscordState {
                 session: Mutex::new(Some(session)),
+                // Tests never depend on whether this machine is running Discord.
+                client: ClientProbe(|| Some(true)),
                 ..Default::default()
             },
             snapshot,
@@ -971,6 +1007,31 @@ mod continuous_tests {
         assert_eq!(new_dispatches.load(Ordering::SeqCst), 1);
         state.stop_work().await.unwrap();
         new_server.abort();
+    }
+    #[tokio::test]
+    async fn stop_is_confirmed_when_the_client_that_owned_the_job_has_exited() {
+        let (mut state, _, _, server) = connected(feed(&[("one", "claimed", 1)])).await;
+        state.start_work().await.unwrap();
+        server.abort();
+        tokio::task::yield_now().await;
+        assert!(state.reconcile_work().await.is_err());
+        assert_eq!(state.work_status().await.phase, WorkPhase::Paused);
+        state.client = ClientProbe(|| Some(false));
+        assert_eq!(state.stop_work().await.unwrap().phase, WorkPhase::Stopped);
+        assert!(state.work_status().await.active_quest_id.is_none());
+    }
+    #[tokio::test]
+    async fn stop_stays_unconfirmed_while_the_client_may_still_be_running() {
+        let unsure: [fn() -> Option<bool>; 2] = [|| Some(true), || None];
+        for probe in unsure {
+            let (mut state, _, _, server) = connected(feed(&[("one", "claimed", 1)])).await;
+            state.client = ClientProbe(probe);
+            state.start_work().await.unwrap();
+            server.abort();
+            tokio::task::yield_now().await;
+            assert!(state.stop_work().await.is_err());
+            assert_eq!(state.work_status().await.phase, WorkPhase::Paused);
+        }
     }
     #[tokio::test]
     async fn auto_stops_when_the_last_accepted_quest_completes_and_emits_stopped_state() {
