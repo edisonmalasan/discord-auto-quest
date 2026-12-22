@@ -174,8 +174,15 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let app = window.app_handle();
-                if app.state::<updates::UpdateManager>().installation_in_progress()
-                    || app.state::<CloseState>().0.swap(true, Ordering::SeqCst) { return; }
+                let request = app.state::<updates::UpdateManager>().close_request();
+                if request == updates::CloseRequest::Refused {
+                    let _ = app.emit("app-close-notice", "updating");
+                    return;
+                }
+                if app.state::<CloseState>().0.swap(true, Ordering::SeqCst) { return; }
+                if request == updates::CloseRequest::AfterCommand {
+                    let _ = app.emit("app-close-notice", "waiting");
+                }
                 let window = window.clone();
                 tauri::async_runtime::spawn(async move {
                     let app = window.app_handle();
