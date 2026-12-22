@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface TooltipState {
+  /** Hidden tooltips keep their text and place so they can fade out in them. */
+  visible: boolean;
   label: string;
   x: number;
   y: number;
@@ -45,6 +47,7 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
         const instant = warm.current;
         warm.current = true;
         setTooltip({
+          visible: true,
           label,
           x: rect.left + rect.width / 2,
           y: rect.bottom + 8,
@@ -65,7 +68,7 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(openTimer.current);
       openTimer.current = null;
     }
-    setTooltip(null);
+    setTooltip((shown) => (shown?.visible ? { ...shown, visible: false, instant: false } : shown));
     if (coolTimer.current !== null) window.clearTimeout(coolTimer.current);
     coolTimer.current = window.setTimeout(() => {
       warm.current = false;
@@ -77,9 +80,9 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
     <TooltipContext value={{ show, hide }}>
       {children}
       <div
-        className={`smart-tooltip${tooltip ? ' visible' : ''}`}
+        className={`smart-tooltip${tooltip?.visible ? ' visible' : ''}`}
         role="tooltip"
-        aria-hidden={!tooltip}
+        aria-hidden={!tooltip?.visible}
         data-instant={tooltip?.instant ? 'true' : 'false'}
         style={tooltip ? { left: `${tooltip.x}px`, top: `${tooltip.y}px` } : undefined}
       >
@@ -95,6 +98,9 @@ export function useTooltip(label: string) {
     onMouseEnter: (event: React.MouseEvent<HTMLElement>) => api?.show(event.currentTarget, label),
     onMouseLeave: () => api?.hide(),
     onPointerDown: () => api?.hide(),
+    onFocus: (event: React.FocusEvent<HTMLElement>) => {
+      if (event.currentTarget.matches(':focus-visible')) api?.show(event.currentTarget, label);
+    },
     onBlur: () => api?.hide(),
   };
 }

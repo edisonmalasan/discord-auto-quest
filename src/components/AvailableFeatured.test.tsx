@@ -94,3 +94,19 @@ describe('AvailableFeatured', () => {
     expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+describe('AvailableFeatured release', () => {
+  it('does not fling to the next slide when the pointer rests before release', () => {
+    const cards = buildQuestViews(makeFeed({ available: [makeQuest({ id: 'q1', name: 'First' }), makeQuest({ id: 'q2', name: 'Second' })] }), now).available;
+    const { container } = render(<AvailableFeatured cards={cards} stale={false} />);
+    const viewport = container.querySelector('.featured-viewport') as HTMLElement;
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 600 });
+    let t = 1000; const clock = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      fireEvent.pointerDown(viewport, { button: 0, clientX: 500, pointerId: 1 });
+      t += 10; fireEvent.pointerMove(viewport, { clientX: 400, pointerId: 1 });
+      t += 300; fireEvent.pointerUp(viewport, { pointerId: 1 });
+    } finally { clock.mockRestore(); }
+    expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true');
+  });
+});

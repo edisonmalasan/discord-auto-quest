@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { searchQuests, type QuestView, type QuestViews } from '../lib/quest-view';
+import { featuredOffers, questAccent, searchQuests, type QuestView, type QuestViews } from '../lib/quest-view';
 import { AppMark } from './AppMark';
 import { AboutPopover } from './AboutPopover';
 import { QuestIndex } from './QuestIndex';
@@ -8,6 +8,10 @@ import { NotificationCenter, useNotifications } from './Notifications';
 import { OngoingQuests } from './OngoingQuests';
 import { CompletedQuests } from './CompletedQuests';
 import { AvailableFeatured } from './AvailableFeatured';
+import { EmptyState, NoMatches } from './EmptyState';
+import { OrbFlight } from './OrbFlight';
+import { RollingNumber } from './RollingNumber';
+import { SessionStage } from './SessionStage';
 import { useUpdateContext } from './UpdateCenter';
 import { TooltipProvider, useTooltip } from './SmartTooltip';
 
@@ -31,6 +35,8 @@ const empty: Record<QuestView, string> = {
 interface Props {
   views: QuestViews;
   loading: boolean;
+  /** Why no quests can be read yet. Shown instead of an endless loading state. */
+  unreachable?: string | null;
   stale: boolean;
   controls: ReactNode;
   connection: ReactNode;
@@ -38,7 +44,7 @@ interface Props {
   completion?: QuestCompletion | null;
   onDismissCompletion?: () => void;
   workState?: WorkState;
-  onRefresh?: () => void;
+  onRefresh?: () => Promise<void> | void;
 }
 
 export function QuestWorkspace(props: Props) {
@@ -52,6 +58,7 @@ export function QuestWorkspace(props: Props) {
 function WorkspaceShell({
   views,
   loading,
+  unreachable,
   stale,
   controls,
   connection,
@@ -66,7 +73,11 @@ function WorkspaceShell({
   const updates = useUpdateContext();
 
   const [view, setView] = useState<QuestView>('ongoing');
-  const [instantSwitch, setInstantSwitch] = useState(false);
+  // How the current view was reached: which way it lies from the last one, or
+  // `instant` for keyboard switches, which never wait for motion.
+  const [entrance, setEntrance] = useState<'forward' | 'back' | 'instant'>('forward');
+  const [entering, setEntering] = useState(true);
+  const [celebrated, setCelebrated] = useState<string | null>(null);
   const [availableSlide, setAvailableSlide] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [queries, setQueries] = useState<Record<QuestView, string>>({
@@ -83,9 +94,18 @@ function WorkspaceShell({
 
   const selectView = useCallback((next: QuestView, instant = false) => {
     setMenu(null);
-    setInstantSwitch(instant);
+    if (next === view) return;
+    setEntrance(instant ? 'instant' : VIEW_ORDER.indexOf(next) > VIEW_ORDER.indexOf(view) ? 'forward' : 'back');
+    setEntering(true);
     setView(next);
-  }, []);
+  }, [view]);
+
+  // Cards arrive once per view, never again when live data adds or updates one.
+  useEffect(() => {
+    if (!entering || loading) return;
+    const timer = window.setTimeout(() => setEntering(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [entering, loading, view]);
 
   const cards = searchQuests(views[view], queries[view]);
   const visibleIds = new Set(cards.map((card) => card.quest.id));
@@ -99,6 +119,7 @@ function WorkspaceShell({
         title: 'Quest completed',
         message: `${completion.name} completed. Claim your reward in Discord.`,
       });
+      setCelebrated(completion.questId);
       onDismissCompletion?.();
     }
   }, [completion, notify, onDismissCompletion]);
@@ -134,6 +155,12 @@ function WorkspaceShell({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey && !event.altKey && (event.key === 'f' || event.key === 'k')) {
+        // The webview's own find bar cannot filter quests; this search can.
+        event.preventDefault();
+        if (!document.querySelector('dialog[open]')) searchInput.current?.select();
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const active = document.activeElement as HTMLElement | null;
       if (
@@ -163,12 +190,10 @@ function WorkspaceShell({
   }, [selectView]);
 
   const active = views.ongoing.find((card) => card.quest.id === workState?.activeQuestId);
-  const ambientMood =
-    view === 'completed'
-      ? 'completed'
-      : view === 'available'
-        ? `available-${availableSlide % 3}`
-        : 'ongoing';
+  const working = workState?.phase === 'working' && !stale;
+  const accent = questAccent(
+    view === 'available' ? featuredOffers(views.available)[availableSlide] : view === 'ongoing' ? active : undefined,
+  );
 
   function handleSidebarUpdates(event: React.MouseEvent<HTMLButtonElement>) {
     if (!updates) return;
@@ -180,26 +205,34 @@ function WorkspaceShell({
       }
       return;
     }
-    void updates.check(true).then(() => {
-      if (notify && !updates.state?.version) {
-        notify({
-          title: 'Updates checked',
-          message: 'Checked for the latest Discord Auto Quest release.',
-          kind: 'info',
+    void updates.check(true).then((result) => {
+      if (!result) return;
+      if (result.status === 'error') {
+        notify?.({
+          title: 'Update check failed',
+          message: result.message ?? 'Could not check for updates. Try again later.',
+          kind: 'error',
         });
+      } else if ('version' in result && result.version) {
+        notify?.({ title: 'Update available', message: `Discord Auto Quest ${result.version} is ready to review.` });
+      } else {
+        notify?.({ title: 'You’re up to date', message: 'This is the latest Discord Auto Quest release.', kind: 'success' });
       }
     });
   }
 
   return (
     <div className="workspace">
-      <div className="ambient-canvas" aria-hidden="true">
-        <div className={`ambient-wash${ambientMood === 'ongoing' ? ' active' : ''}`} data-mood="ongoing" />
-        <div className={`ambient-wash${ambientMood === 'available-0' ? ' active' : ''}`} data-mood="available-0" />
-        <div className={`ambient-wash${ambientMood === 'available-1' ? ' active' : ''}`} data-mood="available-1" />
-        <div className={`ambient-wash${ambientMood === 'available-2' ? ' active' : ''}`} data-mood="available-2" />
-        <div className={`ambient-wash${ambientMood === 'completed' ? ' active' : ''}`} data-mood="completed" />
+      <div
+        className="ambient-canvas"
+        style={accent ? ({ '--wash': accent } as React.CSSProperties) : undefined}
+        aria-hidden="true"
+      >
+        {VIEW_ORDER.map((key) => (
+          <div className={`ambient-wash${view === key ? ' active' : ''}`} data-mood={key} key={key} />
+        ))}
       </div>
+      <OrbFlight completionId={celebrated} />
 
       <aside className="sidebar">
         <div className="brand">
@@ -211,19 +244,24 @@ function WorkspaceShell({
 
         <nav className="nav-section" aria-label="Your quests">
           <div className="nav-label" aria-hidden="true">Quests</div>
-          <div className="nav-list">
+          <div className="nav-list" data-instant={entrance === 'instant' || undefined}>
+            <span className="nav-indicator" aria-hidden="true" />
             {VIEW_ORDER.map((key) => (
               <button
                 type="button"
                 className="nav-item"
                 key={key}
                 aria-current={view === key ? 'page' : undefined}
-                onClick={() => selectView(key, false)}
+                aria-keyshortcuts={String(VIEW_ORDER.indexOf(key) + 1)}
+                onClick={() => selectView(key)}
               >
-                <NavIcon kind={key} />
+                <span className="nav-glyph" data-orb-target={key === 'completed' || undefined}>
+                  <NavIcon kind={key} />
+                  {key === 'ongoing' && working && <span className="nav-live" />}
+                </span>
                 <span>{labels[key]}</span>
                 <span className="nav-right">
-                  <span className="nav-count">{loading ? '—' : views[key].length}</span>
+                  <span className="nav-count">{loading ? '—' : <RollingNumber value={views[key].length} />}</span>
                 </span>
               </button>
             ))}
@@ -315,6 +353,13 @@ function WorkspaceShell({
             />
             {controls}
           </div>
+          {/* Progress stays in sight from every view while Work runs. */}
+          <span
+            className="session-line"
+            data-on={working || undefined}
+            style={{ transform: `scaleX(${working ? (active?.progress?.percent ?? 0) / 100 : 0})` }}
+            aria-hidden="true"
+          />
         </header>
 
         <div className="banners-stack">
@@ -325,7 +370,7 @@ function WorkspaceShell({
                 Showing your last successful read. Reconnecting to Discord…
               </span>
               {onRefresh && (
-                <button type="button" className="button secondary banner-btn" onClick={onRefresh}>
+                <button type="button" className="button secondary banner-btn" onClick={() => void onRefresh()}>
                   Reconnect
                 </button>
               )}
@@ -341,7 +386,7 @@ function WorkspaceShell({
                   type="button"
                   className="button secondary banner-btn"
                   onClick={() => {
-                    selectView('completed', false);
+                    selectView('completed');
                     onDismissCompletion?.();
                   }}
                 >
@@ -372,15 +417,22 @@ function WorkspaceShell({
           <section className="quest-content" aria-labelledby="view-title">
             <div className="view-header">
               <h1 id="view-title" ref={heading} tabIndex={-1}>
-                {labels[view]} quests
+                <span key={view} className="view-title" data-entrance={entrance}>{labels[view]} quests</span>
               </h1>
-              {view === 'ongoing' && workState && !loading && !stale && (
-                <WorkStatus work={workState} active={active} />
-              )}
             </div>
 
-            <div className={`view-stage${instantSwitch ? ' instant' : ''}`} key={view}>
-              {loading ? (
+            <div className="view-stage" data-entrance={entrance} data-entering={(entering && entrance !== 'instant') || undefined} key={view}>
+              {view === 'ongoing' && workState && !loading && (views.ongoing.length > 0 || workState.phase !== 'stopped') && (
+                <SessionStage
+                  cards={views.ongoing}
+                  work={workState}
+                  stale={stale}
+                  onBrowseAvailable={() => selectView('available')}
+                />
+              )}
+              {loading && unreachable ? (
+                <EmptyState title="Quests can’t be read yet">{unreachable}</EmptyState>
+              ) : loading ? (
                 <div role="status" aria-label="Loading quests">
                   <span className="sr-only">Loading quests…</span>
                   <div className="quest-grid" aria-hidden="true">
@@ -402,7 +454,6 @@ function WorkspaceShell({
                   openMenuQuestId={openMenuQuestId}
                   onMenuChange={setMenu}
                   onClear={() => setQueries({ ...queries, ongoing: '' })}
-                  onBrowseAvailable={() => selectView('available', false)}
                 />
               ) : view === 'completed' && views.completed.length > 0 ? (
                 <CompletedQuests
@@ -437,26 +488,11 @@ function WorkspaceShell({
                           onMenuChange={setMenu}
                         />
                       ) : (
-                        <div className="empty-state">
-                          <NavIcon kind={view} />
-                          <h2>No matching quests</h2>
-                          <p>Try another quest, game, or publisher name.</p>
-                          <button
-                            type="button"
-                            className="button secondary"
-                            onClick={() => setQueries({ ...queries, available: '' })}
-                          >
-                            Clear search
-                          </button>
-                        </div>
+                        <NoMatches onClear={() => setQueries({ ...queries, available: '' })} />
                       )}
                     </section>
                   ) : (
-                    <div className="empty-state">
-                      <NavIcon kind={view} />
-                      <h2>No available Orbs quests</h2>
-                      <p>{empty.available}</p>
-                    </div>
+                    <EmptyState title="No available Orbs quests">{empty.available}</EmptyState>
                   )}
                 </>
               ) : cards.length > 0 ? (
@@ -466,29 +502,16 @@ function WorkspaceShell({
                   openMenuQuestId={openMenuQuestId}
                   onMenuChange={setMenu}
                 />
+              ) : queries[view].trim() ? (
+                <NoMatches onClear={() => setQueries({ ...queries, [view]: '' })} />
               ) : (
-                <div className="empty-state">
-                  <NavIcon kind={view} />
-                  <h2>
-                    {queries[view].trim()
-                      ? 'No matching quests'
-                      : `No ${labels[view].toLowerCase()} quests`}
-                  </h2>
-                  <p>
-                    {queries[view].trim()
-                      ? 'Try another quest, game, or publisher name.'
-                      : empty[view]}
-                  </p>
-                  {queries[view].trim() && (
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() => setQueries({ ...queries, [view]: '' })}
-                    >
-                      Clear search
-                    </button>
-                  )}
-                </div>
+                <EmptyState
+                  title={`No ${labels[view].toLowerCase()} quests`}
+                  action={view === 'ongoing' ? 'Browse Available' : 'Go to Ongoing'}
+                  onAction={() => selectView(view === 'ongoing' ? 'available' : 'ongoing')}
+                >
+                  {empty[view]}
+                </EmptyState>
               )}
             </div>
           </section>
@@ -498,44 +521,26 @@ function WorkspaceShell({
   );
 }
 
-function WorkStatus({ work, active }: { work: WorkState; active?: QuestViews['ongoing'][number] }) {
-  if (work.phase === 'stopped') return null;
-  const label = {
-    working: active?.quest.name ?? 'Working',
-    waiting: 'Waiting for quests',
-    paused: 'Work paused',
-    starting: 'Starting…',
-    stopping: 'Stopping…',
-  }[work.phase];
-  const progress = active?.progress;
-  const remaining = work.phase === 'working' && progress?.unit === 'seconds' &&
-    progress.taskKind === work.activeTaskKind && !active?.expired
-    ? Math.ceil(progress.target - progress.value)
-    : 0;
+/** One turn of the refresh icon, in step with its stylesheet animation. */
+const TURN_MS = 600;
 
-  return (
-    <div className="work-status-text" data-phase={work.phase}>
-      <span className="phase-dot" />
-      <span className="work-status-label" title={label}>{label}</span>
-      {remaining > 0 && (
-        <span className="work-remaining">
-          {Math.floor(remaining / 60)}m {String(remaining % 60).padStart(2, '0')}s left
-        </span>
-      )}
-    </div>
-  );
-}
-
-function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
+function RefreshButton({ onRefresh }: { onRefresh: () => Promise<void> | void }) {
   const [spinning, setSpinning] = useState(false);
-  const timer = useRef<number | null>(null);
+  const timer = useRef<number | undefined>(undefined);
   const tooltip = useTooltip('Refresh live feed');
 
-  useEffect(() => {
-    return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    };
-  }, []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function refresh() {
+    if (spinning) return;
+    setSpinning(true);
+    const started = performance.now();
+    await onRefresh();
+    // Finish the turn it is in, so the icon always comes to rest upright.
+    const elapsed = performance.now() - started;
+    const rest = Math.max(1, Math.ceil(elapsed / TURN_MS)) * TURN_MS - elapsed;
+    timer.current = window.setTimeout(() => setSpinning(false), rest);
+  }
 
   return (
     <button
@@ -543,13 +548,7 @@ function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
       className={`icon-circle-btn${spinning ? ' spinning' : ''}`}
       aria-label="Refresh live feed"
       {...tooltip}
-      onClick={() => {
-        setSpinning(false);
-        requestAnimationFrame(() => setSpinning(true));
-        if (timer.current !== null) window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => setSpinning(false), 420);
-        onRefresh();
-      }}
+      onClick={() => void refresh()}
     >
       <svg
         viewBox="0 0 24 24"

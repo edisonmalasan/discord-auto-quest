@@ -2,6 +2,26 @@
 
 This project follows Semantic Versioning. Versions below 1.0 are provisional; prereleases are intended for testing.
 
+## Unreleased
+
+- Add a session stage at the top of Ongoing: a liquid orb filled to the active quest's measured percent, with the quest name, time left, up next and the quest's own art. Stopped sessions say how many quests are ready and the Orbs to earn.
+- Fly orbs from the stage into Completed once Discord confirms a completion. It plays once per completion and is skipped when the window is hidden or reduced motion is set.
+- Light Ongoing and Available with the quest's own accent colour from Discord. Completed stays emerald.
+- Add a sliding navigation indicator, a live dot on Ongoing, a progress hairline under the top bar, rolling counts, direction-aware view changes, cards that glide when the queue reorders, skeleton shimmer, a play and stop glyph morph, toasts that stack up to three with a visible clock, popover exits, and dialogs that grow from their button. Everything collapses with reduced motion.
+- Focus search with `Ctrl+F` or `Ctrl+K`.
+- Show how to connect when Discord is closed or unreachable, instead of a view that never finishes loading.
+- Fix Stop after Discord exits. Work no longer stays paused, and Restart Discord and closing the window are no longer blocked.
+- Stop flashing a console window on restart.
+- Stop debugger events from accumulating during long sessions.
+- Keep simultaneous notifications and completions from replacing each other.
+- Make the Updates button report the real result.
+- Stop the accept dialog from saying to reconnect while it reads an offer.
+- Stop progress from rounding up to 100% early.
+- Stop a stale close warning from returning with the next session.
+- Stop the featured banner flinging after a pause during a drag.
+- Stop the tooltip flashing empty as it hides.
+- Let failed-action messages be dismissed.
+
 ## 1.6.0 — 2026-12-20
 
 - Show active and pending quests in a single grid, keeping the active card visible during search and preserving queue order.

@@ -31,7 +31,8 @@ function progress(q: QuestSummary): QuestCardModel['progress'] {
   if (!task || task.unit === 'unknown' || task.value === null || task.target === null ||
       !Number.isFinite(task.value) || !Number.isFinite(task.target) || task.value < 0 || task.target <= 0) return null;
   return { value: task.value, target: task.target, unit: task.unit, taskKind: task.kind,
-    percent: Math.min(100, Math.round(task.value / task.target * 100)) };
+    // Rounding must not claim 100% before the target is actually reached.
+    percent: task.value >= task.target ? 100 : Math.min(99, Math.round(task.value / task.target * 100)) };
 }
 
 export function buildQuestViews(feed: QuestFeed, now: number): QuestViews {
@@ -63,6 +64,17 @@ export function searchQuests(cards: QuestCardModel[], query: string): QuestCardM
   return cards.filter(({ quest }) => [quest.name, quest.gameTitle, quest.publisher].some(
     value => value?.toLocaleLowerCase().includes(needle),
   ));
+}
+
+/** The offers worth featuring: up to three, those with artwork first. */
+export function featuredOffers(cards: QuestCardModel[]): QuestCardModel[] {
+  return [...cards.filter(card => card.quest.banner), ...cards.filter(card => !card.quest.banner)].slice(0, 3);
+}
+
+/** A quest's own colour when Discord supplies a usable one. */
+export function questAccent(card: QuestCardModel | undefined): string | null {
+  const accent = card?.quest.accent ?? null;
+  return accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent : null;
 }
 
 export interface CompletedGroups {

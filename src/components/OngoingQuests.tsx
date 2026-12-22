@@ -1,6 +1,7 @@
 import { searchQuests, type QuestCardModel } from '../lib/quest-view';
 import { workOverview } from '../lib/work-overview';
 import type { WorkState } from '../types/work';
+import { NoMatches } from './EmptyState';
 import { QuestIndex } from './QuestIndex';
 
 interface Props {
@@ -11,10 +12,9 @@ interface Props {
   openMenuQuestId: string | null;
   onMenuChange: (id: string | null) => void;
   onClear?: () => void;
-  onBrowseAvailable?: () => void;
 }
 
-export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, ...props }: Props) {
+export function OngoingQuests({ cards, work, query, onClear, ...props }: Props) {
   const groups = workOverview(cards, work);
   const running = work.phase !== 'stopped';
   const filtered = {
@@ -48,20 +48,6 @@ export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, 
 
   return (
     <>
-      {work.phase === 'waiting' && (
-        <div className="work-waiting" role="status">
-          <div>
-            <strong>Waiting for accepted quests</strong>
-            <span>Eligible quests accepted from Available or Discord join Work automatically.</span>
-          </div>
-          {onBrowseAvailable && (
-            <button type="button" className="button secondary banner-btn" onClick={onBrowseAvailable}>
-              Browse Available
-            </button>
-          )}
-        </div>
-      )}
-
       {work.activeQuestId && running && !groups.active.length && (
         <p className="stale-notice" role="status">
           The active quest is not in the latest view. Confirm Stop before continuing.
@@ -120,15 +106,7 @@ export function OngoingQuests({ cards, work, query, onClear, onBrowseAvailable, 
       )}
 
       {!Object.values(filtered).some((group) => group.length > 0) && query.trim() && (
-        <div className="empty-state">
-          <h2>No matching quests</h2>
-          <p>Try another quest, game, or publisher name.</p>
-          {onClear && (
-            <button type="button" className="button secondary" onClick={onClear}>
-              Clear search
-            </button>
-          )}
-        </div>
+        <NoMatches onClear={onClear} />
       )}
     </>
   );

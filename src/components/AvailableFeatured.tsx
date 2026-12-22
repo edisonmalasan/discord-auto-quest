@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { QuestCardModel } from '../lib/quest-view';
+import { motionAllowed } from '../lib/motion';
+import { featuredOffers, questAccent, type QuestCardModel } from '../lib/quest-view';
 import { duration, requirement, taskLabel } from '../lib/quests';
 import { openQuestInDiscord } from '../lib/quest-actions';
 import { useEnrollment } from './Enrollment';
@@ -46,22 +47,16 @@ function describeOffer(card: QuestCardModel): string {
   return `Complete a supported task in Discord: ${taskKinds.map(taskLabel).join(' / ')}.${extra}`;
 }
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
-}
+const SLIDE = 'transform 460ms var(--ease-out)';
+/** A pointer held still this long before release is placing, not flinging. */
+const FLING_WINDOW_MS = 80;
 
 /** Single-surface cinematic featured banner for Available Orbs offers with 1:1 pointer drag. */
 export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
   const enrollment = useEnrollment();
   const notifications = useNotifications();
 
-  const featured = useMemo(() => {
-    const withBanner = cards.filter((c) => Boolean(c.quest.banner));
-    const withoutBanner = cards.filter((c) => !c.quest.banner);
-    return [...withBanner, ...withoutBanner].slice(0, 3);
-  }, [cards]);
+  const featured = useMemo(() => featuredOffers(cards), [cards]);
 
   const [slide, setSlide] = useState(0);
   const activeSlide = featured.length > 0 ? Math.min(slide, featured.length - 1) : 0;
@@ -84,9 +79,7 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
   useEffect(() => {
     const track = trackRef.current;
     if (!track || dragRef.current.active) return;
-    track.style.transition = prefersReducedMotion()
-      ? 'none'
-      : 'transform 320ms var(--ease-out)';
+    track.style.transition = motionAllowed() ? SLIDE : 'none';
     track.style.transform = `translate3d(${-activeSlide * 100}%, 0, 0)`;
   }, [activeSlide, featured.length]);
 
@@ -146,15 +139,14 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
     drag.active = false;
 
     const width = Math.max(1, viewport.clientWidth);
-    const projected = drag.currentOffset + projectVelocity(drag.velocity);
+    const flung = performance.now() - drag.lastTime < FLING_WINDOW_MS;
+    const projected = drag.currentOffset + (flung ? projectVelocity(drag.velocity) : 0);
     const targetSlide = Math.max(
       0,
       Math.min(featured.length - 1, Math.round(-projected / width)),
     );
 
-    track.style.transition = prefersReducedMotion()
-      ? 'none'
-      : 'transform 320ms var(--ease-out)';
+    track.style.transition = motionAllowed() ? SLIDE : 'none';
     track.style.transform = `translate3d(${-targetSlide * 100}%, 0, 0)`;
     if (targetSlide !== activeSlide) {
       setSlide(targetSlide);
@@ -200,7 +192,6 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
         >
           {featured.map((card, index) => {
             const { quest } = card;
-            const moodIndex = index % 3;
             const rewardLabel =
               quest.rewardOrbs !== null
                 ? `${quest.rewardOrbs} Orbs`
@@ -208,7 +199,10 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
 
             return (
               <div
-                className={`featured-slide featured-mood-${moodIndex}`}
+                className="featured-slide"
+                data-active={index === activeSlide || undefined}
+                data-side={index < activeSlide ? 'before' : 'after'}
+                style={{ '--accent': questAccent(card) ?? undefined } as React.CSSProperties}
                 key={quest.id}
                 aria-hidden={index !== activeSlide}
               >
@@ -217,7 +211,7 @@ export function AvailableFeatured({ cards, stale, onSlideChange }: Props) {
                     src={quest.banner}
                     alt=""
                     className="featured-banner-img"
-                    fallback={<div className={`featured-fallback featured-fallback-${moodIndex}`} />}
+                    fallback={<div className="featured-fallback" />}
                   />
                 </div>
                 <div className="featured-scrim" />

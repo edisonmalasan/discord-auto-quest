@@ -24,7 +24,9 @@ export interface DiscordController {
   restart: () => void;
   work: () => void;
   stop: () => void;
-  refresh: () => void;
+  /** Settles when the read it started, or joined, has finished. */
+  refresh: () => Promise<void>;
+  dismissError: () => void;
   enrollment: EnrollmentRun;
   selectDesktop: DesktopSelectionRun;
 }
@@ -41,7 +43,7 @@ export function useDiscord(): DiscordController {
   const [fresh, setFresh] = useState(false);
   const mounted = useRef(false);
   const generation = useRef(0);
-  const reading = useRef<number | null>(null);
+  const reading = useRef<{ epoch: number; done: Promise<void> } | null>(null);
   const acting = useRef(false);
   const sessionActive = useRef(false);
   const uncertainStop = useRef(false);
@@ -52,9 +54,7 @@ export function useDiscord(): DiscordController {
     setWorkState(next);
   }, []);
 
-  const poll = useCallback(async (epoch: number) => {
-    if (reading.current === epoch) return;
-    reading.current = epoch;
+  const read = useCallback(async (epoch: number) => {
     let statusRead = false;
     const current = () => mounted.current && generation.current === epoch;
     try {
@@ -73,8 +73,14 @@ export function useDiscord(): DiscordController {
       if (!current()) return;
       setFresh(false); setError(toAppError(failure));
       if (!statusRead) setPhase('error');
-    } finally { if (reading.current === epoch) reading.current = null; }
+    } finally { if (reading.current?.epoch === epoch) reading.current = null; }
   }, [applyWorkState]);
+  const poll = useCallback((epoch: number): Promise<void> => {
+    if (reading.current?.epoch === epoch) return reading.current.done;
+    const done = read(epoch);
+    reading.current = { epoch, done };
+    return done;
+  }, [read]);
 
   useEffect(() => {
     mounted.current = true;
@@ -160,12 +166,13 @@ export function useDiscord(): DiscordController {
   }, [fresh, status, feed, workState, poll]);
   const work = useCallback(() => act('work'), [act]);
   const stop = useCallback(() => act('stop'), [act]);
-  const refresh = useCallback(() => { if (!acting.current) void poll(generation.current); }, [poll]);
+  const refresh = useCallback(async () => { if (!acting.current) await poll(generation.current); }, [poll]);
+  const dismissError = useCallback(() => setOperationError(null), []);
   const stale = feed !== null && !fresh;
   const connectionState: ConnectionState = pendingAction === 'restart' ? 'connecting'
     : phase === 'loading' ? 'loading' : error ? 'failed'
       : !status?.installed || status.running === false ? 'closed'
         : !status.ready ? 'restart-needed' : fresh ? 'connected' : 'connecting';
   return { phase, status, feed, error, operationError, pendingAction, busy: pendingAction !== null,
-    working, workState, stale, connectionState, restart, work, stop, refresh, enrollment, selectDesktop };
+    working, workState, stale, connectionState, restart, work, stop, refresh, dismissError, enrollment, selectDesktop };
 }

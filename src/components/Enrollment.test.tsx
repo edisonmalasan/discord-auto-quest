@@ -109,3 +109,15 @@ it('allows closing during the initial offer fetch and ignores a late stale respo
  await act(async()=>{resolveOffer(offer);});
  expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('hides the reconnect hint while the review is still being read, and shows it once read and still disabled',async()=>{
+ let finish!:(value:typeof offer)=>void;
+ const run=vi.fn().mockReturnValue(new Promise<typeof offer>(resolve=>{finish=resolve;}));
+ const content=(disabled:boolean)=><EnrollmentProvider run={run} refresh={vi.fn()} disabled={disabled} onActiveChange={()=>{}}><h1 id="view-title" tabIndex={-1}>Available quests</h1><Button/></EnrollmentProvider>;
+ const view=render(content(false));
+ fireEvent.click(screen.getByText('Review offer'));
+ view.rerender(content(true));
+ expect(screen.queryByText('Reconnect to Discord before confirming.')).toBeNull();
+ await act(async()=>{finish(offer);});
+ expect(await screen.findByText('Reconnect to Discord before confirming.')).toBeInTheDocument();
+});

@@ -1,4 +1,5 @@
 import { completedGroups, searchQuests, type CompletedGroups, type QuestCardModel } from '../lib/quest-view';
+import { NoMatches } from './EmptyState';
 import { QuestIndex } from './QuestIndex';
 
 interface Props {
@@ -38,15 +39,7 @@ export function CompletedQuests({ cards, query, onClear, ...props }: Props) {
         );
       })}
       {filtered.length === 0 && query.trim() && (
-        <div className="empty-state">
-          <h2>No matching quests</h2>
-          <p>Try another quest, game, or publisher name.</p>
-          {onClear && (
-            <button type="button" className="button secondary" onClick={onClear}>
-              Clear search
-            </button>
-          )}
-        </div>
+        <NoMatches onClear={onClear} />
       )}
     </>
   );
