@@ -1,7 +1,13 @@
 //! Confirmed desktop updates and local completion notification preferences.
 use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
-use std::{path::Path, sync::Mutex};
+use std::{
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
@@ -144,6 +150,19 @@ pub struct UpdateManager {
     /// Commands that can start or change Work take this gate too.
     /// The update owns it until its stop/download/install sequence ends.
     pub work_gate: tokio::sync::Mutex<()>,
+    /// Set for the whole install sequence, so a close can tell it from a command.
+    installing: AtomicBool,
+}
+
+/// What a request to close the window has to do first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloseRequest {
+    /// Nothing is in the way.
+    Now,
+    /// A command is running. The window closes once it ends.
+    AfterCommand,
+    /// An update is being installed. The window stays open.
+    Refused,
 }
 
 impl Default for UpdateManager {
@@ -155,6 +174,7 @@ impl Default for UpdateManager {
             }),
             operation: tokio::sync::Mutex::new(()),
             work_gate: tokio::sync::Mutex::new(()),
+            installing: AtomicBool::new(false),
         }
     }
 }
@@ -170,6 +190,16 @@ impl UpdateManager {
                 self.snapshot().status.as_str(),
                 "downloading" | "installing"
             )
+    }
+
+    pub fn close_request(&self) -> CloseRequest {
+        if self.installing.load(Ordering::SeqCst) {
+            CloseRequest::Refused
+        } else if self.work_gate.try_lock().is_err() {
+            CloseRequest::AfterCommand
+        } else {
+            CloseRequest::Now
+        }
     }
 
     fn publish(&self, app: &AppHandle, change: impl FnOnce(&mut UpdateState)) -> UpdateState {
@@ -286,6 +316,7 @@ pub async fn install_update(
         .pending
         .clone()
         .ok_or_else(|| AppError::not_supported("Check for an update before installing it."))?;
+    manager.installing.store(true, Ordering::SeqCst);
     let result=async {
         let stopped=serde_json::to_value(state.discord.stop_work().await?)?;
         require_stopped(stopped["phase"].as_str().unwrap_or_default())?;
@@ -303,6 +334,7 @@ pub async fn install_update(
         })?;
         Ok(())
     }.await;
+    manager.installing.store(false, Ordering::SeqCst);
     if let Err(error) = &result {
         manager.fail(&app, error);
     }
@@ -391,6 +423,22 @@ pub fn notify_quest_completed(app: &AppHandle, name: &str) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_close_waits_for_a_command_and_is_refused_only_by_an_install() {
+        let manager = UpdateManager::default();
+        assert_eq!(manager.close_request(), CloseRequest::Now);
+
+        let gate = manager.work_gate.try_lock().unwrap();
+        assert_eq!(manager.close_request(), CloseRequest::AfterCommand);
+
+        manager.installing.store(true, Ordering::SeqCst);
+        assert_eq!(manager.close_request(), CloseRequest::Refused);
+
+        manager.installing.store(false, Ordering::SeqCst);
+        drop(gate);
+        assert_eq!(manager.close_request(), CloseRequest::Now);
+    }
 
     #[test]
     fn updates_only_accept_newer_stable_semver() {

@@ -11,6 +11,7 @@ This project follows Semantic Versioning. Versions below 1.0 are provisional; pr
 - Focus search with `Ctrl+F` or `Ctrl+K`.
 - Show how to connect when Discord is closed or unreachable, instead of a view that never finishes loading.
 - Fix Stop after Discord exits. Work no longer stays paused, and Restart Discord and closing the window are no longer blocked.
+- Close the window after a running action finishes instead of ignoring the request, and say why it stays open while an update installs.
 - Stop flashing a console window on restart.
 - Stop debugger events from accumulating during long sessions.
 - Keep simultaneous notifications and completions from replacing each other.

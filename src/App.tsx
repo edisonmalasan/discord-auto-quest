@@ -7,6 +7,7 @@ import { EnrollmentProvider } from './components/Enrollment';
 import { UpdateCenter, UpdateProvider, useUpdateContext } from './components/UpdateCenter';
 import { useCompletions } from './hooks/useCompletions';
 import { NotificationProvider } from './components/Notifications';
+import { useCloseNotice } from './hooks/useCloseNotice';
 import { useLaunchNotice } from './hooks/useLaunchNotice';
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
 
 function Workspace({ discord }: { discord: ReturnType<typeof useDiscord> }) {
   useLaunchNotice();
+  useCloseNotice();
   const [reviewing, setReviewing] = useState(false);
   const updates = useUpdateContext();
   const { completion, closeError, dismissCompletion } = useCompletions(discord.working);
